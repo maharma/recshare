@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ExternalLink, MapPin } from "lucide-react";
-import type { Recommendation } from "@/lib/types";
+import { ExternalLink, Lock, MapPin, Send } from "lucide-react";
+import type { Author, Recommendation } from "@/lib/types";
 import { categoryMeta } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -11,10 +11,13 @@ export function RecCard({
   rec,
   liked,
   showAuthor = true,
+  sentTo,
 }: {
   rec: Recommendation;
   liked: boolean;
   showAuthor?: boolean;
+  /** For the author's own list: who the recommendation was sent to. */
+  sentTo?: Author[];
 }) {
   const cat = categoryMeta(rec.category);
   return (
@@ -49,6 +52,22 @@ export function RecCard({
           )}
         </div>
       </Link>
+
+      {sentTo && (
+        <p className="flex items-center gap-1.5 px-4 pt-1 text-xs text-muted">
+          {sentTo.length ? (
+            <>
+              <Send size={13} className="shrink-0" />
+              <span className="truncate">To {sentTo.map((p) => displayName(p)).join(", ")}</span>
+            </>
+          ) : (
+            <>
+              <Lock size={13} className="shrink-0" />
+              <span>Not sent to anyone yet</span>
+            </>
+          )}
+        </p>
+      )}
 
       <footer className="flex items-center gap-3 px-2 pb-2 text-xs text-muted">
         <LikeButton id={rec.id} liked={liked} count={rec.likes?.[0]?.count ?? 0} />

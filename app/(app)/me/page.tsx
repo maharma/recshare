@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LogOut, Pencil } from "lucide-react";
 import { signOut } from "@/lib/actions";
 import { getSession } from "@/lib/session";
-import { asRecs, likedIds } from "@/lib/queries";
+import { asRecs, likedIds, recipientsByRec } from "@/lib/queries";
 import { isCategory, REC_SELECT } from "@/lib/types";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
@@ -35,7 +35,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
   ]);
   const recs = asRecs(data);
-  const liked = await likedIds(supabase, user.id, recs.map((r) => r.id));
+  const recIds = recs.map((r) => r.id);
+  const [liked, sentTo] = await Promise.all([likedIds(supabase, user.id, recIds), recipientsByRec(supabase, recIds)]);
 
   return (
     <div className="space-y-4">
@@ -56,7 +57,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         </form>
       </ProfileHeader>
 
-      <h2 className="pt-2 font-semibold">Your recommendations</h2>
+      <div className="flex items-center justify-between pt-2">
+        <h2 className="font-semibold">Sent by you</h2>
+        <Link href="/new" className="text-sm font-medium text-accent">
+          + Recommend something
+        </Link>
+      </div>
       <CategoryFilter active={category} basePath="/me" />
 
       {recs.length === 0 ? (
@@ -69,7 +75,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <ul className="space-y-3">
           {recs.map((rec) => (
             <li key={rec.id}>
-              <RecCard rec={rec} liked={liked.has(rec.id)} showAuthor={false} />
+              <RecCard rec={rec} liked={liked.has(rec.id)} showAuthor={false} sentTo={sentTo.get(rec.id) ?? []} />
             </li>
           ))}
         </ul>

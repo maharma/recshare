@@ -12,10 +12,12 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const { supabase, user, profile } = await getSession();
 
-  // RLS limits this to your own recommendations and those friends sent to you.
+  // RLS limits this to your own recommendations and those friends sent to you; the feed shows only the latter.
+  // Your own live on your profile (/me).
   let query = supabase
     .from("recommendations")
     .select(REC_SELECT)
+    .neq("user_id", user.id)
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE); // one extra row tells us if there's another page
   if (category) query = query.eq("category", category);
@@ -38,7 +40,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Hi {profile.display_name?.split(" ")[0]} 👋</h1>
-        <p className="text-sm text-muted">Your picks, and what friends have recommended to you.</p>
+        <p className="text-sm text-muted">What your friends have recommended to you.</p>
       </div>
 
       <CategoryFilter active={category} basePath="/" />
@@ -54,8 +56,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
             </Link>
           </EmptyState>
         ) : (
-          <EmptyState emoji="🌱" title="Your feed is empty">
-            <p>Add friends to see what they recommend, or share your first pick.</p>
+          <EmptyState emoji="🌱" title="Nothing sent to you yet">
+            <p>When friends recommend something to you, it shows up here. Your own picks are on your profile.</p>
             <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
               <Link href="/new" className="btn-primary">
                 Recommend something

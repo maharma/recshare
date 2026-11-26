@@ -38,7 +38,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
 
   return (
     <div className="space-y-4">
-      <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+      <Link href={mine ? "/me" : "/"} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <ArrowLeft size={14} /> Back
       </Link>
 

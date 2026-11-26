@@ -44,6 +44,23 @@ export async function listRecipients(supabase: SupabaseClient, recId: string): P
   return ((data ?? []) as unknown as { recipient: Author | null }[]).flatMap((r) => (r.recipient ? [r.recipient] : []));
 }
 
+/** Recipients for several of the author's recommendations at once, keyed by recommendation id. */
+export async function recipientsByRec(supabase: SupabaseClient, recIds: string[]) {
+  const map = new Map<string, Author[]>();
+  if (!recIds.length) return map;
+  const { data } = await supabase
+    .from("recommendation_recipients")
+    .select(
+      "recommendation_id, recipient:profiles!recommendation_recipients_recipient_id_fkey(id, display_name, avatar_url)",
+    )
+    .in("recommendation_id", recIds);
+  for (const row of (data ?? []) as unknown as { recommendation_id: string; recipient: Author | null }[]) {
+    if (!row.recipient) continue;
+    map.set(row.recommendation_id, [...(map.get(row.recommendation_id) ?? []), row.recipient]);
+  }
+  return map;
+}
+
 export function asRecs(data: unknown) {
   return (data ?? []) as Recommendation[];
 }
