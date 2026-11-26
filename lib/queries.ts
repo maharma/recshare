@@ -1,0 +1,49 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Author, Recommendation } from "@/lib/types";
+
+/** IDs (of the given recommendations) that the user has liked. */
+export async function likedIds(supabase: SupabaseClient, userId: string, recIds: string[]) {
+  if (!recIds.length) return new Set<string>();
+  const { data } = await supabase
+    .from("recommendation_likes")
+    .select("recommendation_id")
+    .eq("user_id", userId)
+    .in("recommendation_id", recIds);
+  return new Set((data ?? []).map((r) => r.recommendation_id as string));
+}
+
+export type FriendshipRow = {
+  id: string;
+  status: "pending" | "accepted";
+  requester_id: string;
+  addressee_id: string;
+  created_at: string;
+  requester: Author;
+  addressee: Author;
+};
+
+export const FRIENDSHIP_SELECT =
+  "id, status, requester_id, addressee_id, created_at, requester:profiles!friendships_requester_id_fkey(id, display_name, avatar_url), addressee:profiles!friendships_addressee_id_fkey(id, display_name, avatar_url)";
+
+/** The user's accepted friends, sorted by name. */
+export async function listFriends(supabase: SupabaseClient, userId: string): Promise<Author[]> {
+  const { data } = await supabase.from("friendships").select(FRIENDSHIP_SELECT).eq("status", "accepted");
+  const rows = (data ?? []) as unknown as FriendshipRow[];
+  return rows
+    .map((f) => (f.requester_id === userId ? f.addressee : f.requester))
+    .filter(Boolean)
+    .sort((a, b) => (a.display_name ?? "").localeCompare(b.display_name ?? ""));
+}
+
+/** Friends a recommendation was sent to (only the author can see the full list). */
+export async function listRecipients(supabase: SupabaseClient, recId: string): Promise<Author[]> {
+  const { data } = await supabase
+    .from("recommendation_recipients")
+    .select("recipient:profiles!recommendation_recipients_recipient_id_fkey(id, display_name, avatar_url)")
+    .eq("recommendation_id", recId);
+  return ((data ?? []) as unknown as { recipient: Author | null }[]).flatMap((r) => (r.recipient ? [r.recipient] : []));
+}
+
+export function asRecs(data: unknown) {
+  return (data ?? []) as Recommendation[];
+}

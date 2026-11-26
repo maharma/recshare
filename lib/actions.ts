@@ -1,0 +1,278 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import { isCategory } from "@/lib/types";
+
+export type FormState = { error?: string; message?: string } | undefined;
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function str(formData: FormData, key: string) {
+  const v = formData.get(key);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+async function requireUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/login");
+  return { supabase, user: data.user };
+}
+
+/** Uploads an optional image from the form to the user's folder; returns its public URL. */
+async function uploadImage(supabase: SupabaseClient, userId: string, file: FormDataEntryValue | null) {
+  if (!(file instanceof File) || file.size === 0) return { url: null as string | null };
+  if (!file.type.startsWith("image/")) return { error: "Please upload an image file." };
+  if (file.size > MAX_IMAGE_BYTES) return { error: "Image must be 5 MB or smaller." };
+
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("rec-images").upload(path, file, { contentType: file.type });
+  if (error) return { error: `Image upload failed: ${error.message}` };
+  return { url: supabase.storage.from("rec-images").getPublicUrl(path).data.publicUrl };
+}
+
+// ---------------------------------------------------------------------------
+// Auth / profile
+// ---------------------------------------------------------------------------
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+
+  const displayName = str(formData, "display_name");
+  const bio = str(formData, "bio");
+  if (!displayName) return { error: "Please enter your name." };
+  if (displayName.length > 60) return { error: "Name must be 60 characters or fewer." };
+  if (bio.length > 280) return { error: "Bio must be 280 characters or fewer." };
+
+  const avatar = await uploadImage(supabase, user.id, formData.get("avatar"));
+  if (avatar.error) return { error: avatar.error };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ display_name: displayName, bio: bio || null, ...(avatar.url ? { avatar_url: avatar.url } : {}) })
+    .eq("id", user.id);
+  if (error) return { error: error.message };
+
+  // The sign-in identifier is verified and fixed; the other one is optional and helps friends find you.
+  const contacts: { email?: string | null; phone?: string | null } = {};
+  if (!user.email) {
+    const email = str(formData, "email").toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email doesn't look right." };
+    contacts.email = email || null;
+  }
+  if (!user.phone) {
+    const phone = str(formData, "phone").replace(/[^0-9]/g, "");
+    if (phone && (phone.length < 6 || phone.length > 15))
+      return { error: "Enter the mobile number with country code, e.g. 919876543210." };
+    contacts.phone = phone || null;
+  }
+  if (Object.keys(contacts).length) {
+    const { error: cErr } = await supabase.from("profile_contacts").update(contacts).eq("user_id", user.id);
+    if (cErr) {
+      return {
+        error: cErr.code === "23505" ? "That email or number is already used by another account." : cErr.message,
+      };
+    }
+  }
+
+  revalidatePath("/", "layout");
+  if (str(formData, "next") === "home") redirect("/");
+  return { message: "Profile saved." };
+}
+
+// ---------------------------------------------------------------------------
+// Recommendations
+// ---------------------------------------------------------------------------
+
+export async function saveRecommendation(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+
+  const id = str(formData, "id");
+  const category = str(formData, "category");
+  const title = str(formData, "title");
+  const description = str(formData, "description");
+  let linkUrl = str(formData, "link_url");
+  const location = str(formData, "location_text");
+  const ratingRaw = str(formData, "rating");
+
+  if (!isCategory(category)) return { error: "Pick a category." };
+  if (!title) return { error: "Give it a title." };
+  if (title.length > 120) return { error: "Title must be 120 characters or fewer." };
+  if (description.length > 2000) return { error: "Description is too long." };
+  if (linkUrl && !/^https?:\/\//i.test(linkUrl)) linkUrl = `https://${linkUrl}`;
+  if (linkUrl) {
+    try {
+      new URL(linkUrl);
+    } catch {
+      return { error: "That link doesn't look right." };
+    }
+  }
+  const rating = ratingRaw ? Number(ratingRaw) : null;
+  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5))
+    return { error: "Rating must be 1–5." };
+
+  const recipients = [
+    ...new Set(formData.getAll("recipients").filter((v): v is string => typeof v === "string" && !!v)),
+  ];
+  if (!recipients.length) return { error: "Pick at least one friend to send it to." };
+
+  const image = await uploadImage(supabase, user.id, formData.get("image"));
+  if (image.error) return { error: image.error };
+
+  const fields = {
+    category,
+    title,
+    description: description || null,
+    link_url: linkUrl || null,
+    location_text: location || null,
+    rating,
+    ...(image.url ? { image_url: image.url } : {}),
+    ...(formData.get("remove_image") === "on" && !image.url ? { image_url: null } : {}),
+  };
+
+  let recId = id;
+  if (id) {
+    const { error } = await supabase
+      .from("recommendations")
+      .update({ ...fields, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (error) return { error: error.message };
+  } else {
+    const { data, error } = await supabase
+      .from("recommendations")
+      .insert({ ...fields, user_id: user.id })
+      .select("id")
+      .single();
+    if (error) return { error: error.message };
+    recId = data.id;
+  }
+
+  const recipErr = await setRecipients(supabase, recId, recipients);
+  if (recipErr) {
+    // Don't leave a brand-new recommendation behind that nobody was sent.
+    if (!id) await supabase.from("recommendations").delete().eq("id", recId).eq("user_id", user.id);
+    return { error: recipErr };
+  }
+
+  revalidatePath("/");
+  redirect(`/r/${recId}`);
+}
+
+/** Makes the recipient list of a recommendation exactly `recipients`. RLS only allows current friends. */
+async function setRecipients(supabase: SupabaseClient, recId: string, recipients: string[]) {
+  const { data: current, error: readErr } = await supabase
+    .from("recommendation_recipients")
+    .select("recipient_id")
+    .eq("recommendation_id", recId);
+  if (readErr) return readErr.message;
+  const have = new Set((current ?? []).map((r) => r.recipient_id as string));
+  const toAdd = recipients.filter((r) => !have.has(r));
+  const toRemove = [...have].filter((r) => !recipients.includes(r));
+
+  if (toAdd.length) {
+    const { error } = await supabase
+      .from("recommendation_recipients")
+      .insert(toAdd.map((recipient_id) => ({ recommendation_id: recId, recipient_id })));
+    if (error) return error.code === "42501" ? "You can only send recommendations to your friends." : error.message;
+  }
+  if (toRemove.length) {
+    const { error } = await supabase
+      .from("recommendation_recipients")
+      .delete()
+      .eq("recommendation_id", recId)
+      .in("recipient_id", toRemove);
+    if (error) return error.message;
+  }
+  return null;
+}
+
+export async function deleteRecommendation(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("recommendations").delete().eq("id", str(formData, "id")).eq("user_id", user.id);
+  revalidatePath("/");
+  redirect("/me");
+}
+
+export async function toggleLike(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const id = str(formData, "id");
+  if (str(formData, "liked") === "true") {
+    await supabase.from("recommendation_likes").delete().eq("recommendation_id", id).eq("user_id", user.id);
+  } else {
+    await supabase.from("recommendation_likes").insert({ recommendation_id: id, user_id: user.id });
+  }
+  revalidatePath("/", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Friends
+// ---------------------------------------------------------------------------
+
+export async function sendFriendRequest(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+  const contact = str(formData, "contact");
+  if (!contact) return { error: "Enter an email or mobile number." };
+
+  const { data: found, error } = await supabase.rpc("find_user", { contact });
+  if (error) return { error: error.message };
+  const target = (found as { id: string; display_name: string | null }[] | null)?.[0];
+  if (!target) {
+    return {
+      error: "No one on RecShare uses that email or number yet. Invite them with your link below!",
+    };
+  }
+  const name = target.display_name || "They";
+
+  const { data: existing } = await supabase
+    .from("friendships")
+    .select("id, status, requester_id")
+    .or(
+      `and(requester_id.eq.${user.id},addressee_id.eq.${target.id}),and(requester_id.eq.${target.id},addressee_id.eq.${user.id})`,
+    )
+    .maybeSingle();
+
+  if (existing?.status === "accepted") return { message: `You're already friends with ${name}.` };
+  if (existing && existing.requester_id === target.id) {
+    // They already asked us: accept it.
+    await supabase.from("friendships").update({ status: "accepted" }).eq("id", existing.id);
+    revalidatePath("/", "layout");
+    return { message: `${name} had already sent you a request. You're now friends!` };
+  }
+  if (existing) return { message: `Request to ${name} is still pending.` };
+
+  const { error: insErr } = await supabase
+    .from("friendships")
+    .insert({ requester_id: user.id, addressee_id: target.id });
+  if (insErr) return { error: insErr.message };
+
+  revalidatePath("/friends");
+  return { message: `Friend request sent to ${name}.` };
+}
+
+export async function respondFriendRequest(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const id = str(formData, "id");
+  if (str(formData, "accept") === "true") {
+    await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).eq("addressee_id", user.id);
+  } else {
+    await supabase.from("friendships").delete().eq("id", id);
+  }
+  revalidatePath("/", "layout");
+}
+
+export async function removeFriendship(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from("friendships").delete().eq("id", str(formData, "id"));
+  revalidatePath("/", "layout");
+}

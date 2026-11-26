@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { LogOut, Pencil } from "lucide-react";
+import { signOut } from "@/lib/actions";
+import { getSession } from "@/lib/session";
+import { asRecs, likedIds } from "@/lib/queries";
+import { isCategory, REC_SELECT } from "@/lib/types";
+import { CategoryFilter } from "@/components/CategoryFilter";
+import { EmptyState } from "@/components/EmptyState";
+import { ProfileHeader } from "@/components/ProfileHeader";
+import { RecCard } from "@/components/RecCard";
+import { SubmitButton } from "@/components/SubmitButton";
+
+export const metadata = { title: "Your profile · RecShare" };
+
+export default async function MePage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const sp = await searchParams;
+  const category = isCategory(sp.c) ? sp.c : null;
+  const { supabase, user, profile } = await getSession();
+
+  let query = supabase
+    .from("recommendations")
+    .select(REC_SELECT)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (category) query = query.eq("category", category);
+
+  const [{ data }, { count: recCount }, { count: friendCount }] = await Promise.all([
+    query,
+    supabase.from("recommendations").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+    supabase
+      .from("friendships")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "accepted")
+      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
+  ]);
+  const recs = asRecs(data);
+  const liked = await likedIds(supabase, user.id, recs.map((r) => r.id));
+
+  return (
+    <div className="space-y-4">
+      <ProfileHeader
+        profile={profile}
+        stats={[
+          { label: recCount === 1 ? "rec" : "recs", value: recCount ?? 0 },
+          { label: friendCount === 1 ? "friend" : "friends", value: friendCount ?? 0 },
+        ]}
+      >
+        <Link href="/profile" className="btn-ghost py-2">
+          <Pencil size={14} /> Edit profile
+        </Link>
+        <form action={signOut}>
+          <SubmitButton variant="ghost" className="py-2 text-muted">
+            <LogOut size={14} /> Sign out
+          </SubmitButton>
+        </form>
+      </ProfileHeader>
+
+      <h2 className="pt-2 font-semibold">Your recommendations</h2>
+      <CategoryFilter active={category} basePath="/me" />
+
+      {recs.length === 0 ? (
+        <EmptyState emoji="✨" title={category ? "None in this category yet" : "You haven't recommended anything yet"}>
+          <Link href="/new" className="btn-primary mt-3">
+            Recommend something
+          </Link>
+        </EmptyState>
+      ) : (
+        <ul className="space-y-3">
+          {recs.map((rec) => (
+            <li key={rec.id}>
+              <RecCard rec={rec} liked={liked.has(rec.id)} showAuthor={false} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

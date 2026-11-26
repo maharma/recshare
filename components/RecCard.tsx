@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { ExternalLink, MapPin } from "lucide-react";
+import type { Recommendation } from "@/lib/types";
+import { categoryMeta } from "@/lib/types";
+import { displayName, hostOf, timeAgo } from "@/lib/format";
+import { Avatar } from "./Avatar";
+import { LikeButton } from "./LikeButton";
+import { Stars } from "./Stars";
+
+export function RecCard({
+  rec,
+  liked,
+  showAuthor = true,
+}: {
+  rec: Recommendation;
+  liked: boolean;
+  showAuthor?: boolean;
+}) {
+  const cat = categoryMeta(rec.category);
+  return (
+    <article className="card overflow-hidden">
+      {showAuthor && (
+        <header className="flex items-center gap-3 px-4 pt-4">
+          <Link href={`/u/${rec.user_id}`} className="flex min-w-0 items-center gap-2.5">
+            <Avatar user={rec.author} size="sm" />
+            <span className="truncate text-sm font-medium">{displayName(rec.author)}</span>
+          </Link>
+          <span className="ml-auto shrink-0 text-xs text-muted">{timeAgo(rec.created_at)}</span>
+        </header>
+      )}
+
+      <Link href={`/r/${rec.id}`} className="block px-4 pt-3 pb-1">
+        <div className="flex gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="mb-1 text-xs font-medium text-muted">
+              {cat.emoji} {cat.label}
+              {!showAuthor && <span> · {timeAgo(rec.created_at)}</span>}
+            </p>
+            <h2 className="text-base leading-snug font-semibold">{rec.title}</h2>
+            {rec.rating ? (
+              <div className="mt-1">
+                <Stars rating={rec.rating} />
+              </div>
+            ) : null}
+            {rec.description && <p className="mt-1.5 line-clamp-3 text-sm text-muted">{rec.description}</p>}
+          </div>
+          {rec.image_url && (
+            <img src={rec.image_url} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-soft object-cover" />
+          )}
+        </div>
+      </Link>
+
+      <footer className="flex items-center gap-3 px-2 pb-2 text-xs text-muted">
+        <LikeButton id={rec.id} liked={liked} count={rec.likes?.[0]?.count ?? 0} />
+        {rec.location_text && (
+          <span className="flex min-w-0 items-center gap-1">
+            <MapPin size={13} className="shrink-0" />
+            <span className="truncate">{rec.location_text}</span>
+          </span>
+        )}
+        {rec.link_url && (
+          <a
+            href={rec.link_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-w-0 items-center gap-1 hover:text-ink"
+          >
+            <ExternalLink size={13} className="shrink-0" />
+            <span className="truncate">{hostOf(rec.link_url)}</span>
+          </a>
+        )}
+      </footer>
+    </article>
+  );
+}
