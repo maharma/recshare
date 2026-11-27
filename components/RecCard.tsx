@@ -5,6 +5,7 @@ import { categoryMeta } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
+import { MarkButtons, type Mark } from "./MarkButtons";
 import { Stars } from "./Stars";
 
 export function RecCard({
@@ -12,12 +13,15 @@ export function RecCard({
   liked,
   showAuthor = true,
   sentTo,
+  mark,
 }: {
   rec: Recommendation;
   liked: boolean;
   showAuthor?: boolean;
   /** For the author's own list: who the recommendation was sent to. */
   sentTo?: Author[];
+  /** For recommendations sent to you: shows watch-list / ignore buttons. Omit to hide them. */
+  mark?: Mark;
 }) {
   const cat = categoryMeta(rec.category);
   return (
@@ -71,6 +75,7 @@ export function RecCard({
 
       <footer className="flex items-center gap-3 px-2 pb-2 text-xs text-muted">
         <LikeButton id={rec.id} liked={liked} count={rec.likes?.[0]?.count ?? 0} />
+        {mark !== undefined && <MarkButtons id={rec.id} mark={mark} />}
         {rec.location_text && (
           <span className="flex min-w-0 items-center gap-1">
             <MapPin size={13} className="shrink-0" />

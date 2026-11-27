@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Lock, MapPin, Pencil, Send, Trash2 } from "lucide-react";
 import { deleteRecommendation } from "@/lib/actions";
 import { getSession } from "@/lib/session";
-import { asRecs, likedIds, listRecipients } from "@/lib/queries";
+import { asRecs, likedIds, listRecipients, marksFor } from "@/lib/queries";
 import { categoryMeta, REC_SELECT, type Author } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LikeButton } from "@/components/LikeButton";
+import { MarkButtons } from "@/components/MarkButtons";
 import { Stars } from "@/components/Stars";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +24,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
   const [rec] = asRecs([data]);
 
   const mine = rec.user_id === user.id;
-  const [liked, { data: likerRows }, recipients] = await Promise.all([
+  const [liked, { data: likerRows }, recipients, marks] = await Promise.all([
     likedIds(supabase, user.id, [rec.id]),
     supabase
       .from("recommendation_likes")
@@ -32,6 +33,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       .order("created_at", { ascending: false })
       .limit(20),
     mine ? listRecipients(supabase, rec.id) : Promise.resolve([] as Author[]),
+    mine ? Promise.resolve(new Map<string, "watch" | "ignore">()) : marksFor(supabase, user.id, [rec.id]),
   ]);
   const likers = ((likerRows ?? []) as unknown as { user: Author | null }[]).flatMap((r) => (r.user ? [r.user] : []));
   const cat = categoryMeta(rec.category);
@@ -118,6 +120,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
 
           <div className="flex items-center gap-2 border-t border-line pt-3">
             <LikeButton id={rec.id} liked={liked.has(rec.id)} count={rec.likes?.[0]?.count ?? 0} />
+            {!mine && <MarkButtons id={rec.id} mark={marks.get(rec.id) ?? null} />}
             {likers.length > 0 && (
               <p className="min-w-0 truncate text-sm text-muted">
                 Liked by {likers.map((l) => (l.id === user.id ? "you" : displayName(l))).slice(0, 3).join(", ")}

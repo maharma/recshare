@@ -64,3 +64,16 @@ export async function recipientsByRec(supabase: SupabaseClient, recIds: string[]
 export function asRecs(data: unknown) {
   return (data ?? []) as Recommendation[];
 }
+
+/** The user's watch / ignore marks on the given recommendations, keyed by recommendation id. */
+export async function marksFor(supabase: SupabaseClient, userId: string, recIds: string[]) {
+  const map = new Map<string, "watch" | "ignore">();
+  if (!recIds.length) return map;
+  const { data } = await supabase
+    .from("recommendation_marks")
+    .select("recommendation_id, kind")
+    .eq("user_id", userId)
+    .in("recommendation_id", recIds);
+  for (const r of data ?? []) map.set(r.recommendation_id as string, r.kind as "watch" | "ignore");
+  return map;
+}

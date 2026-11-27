@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, Pencil } from "lucide-react";
+import { EyeOff, LogOut, Pencil } from "lucide-react";
 import { signOut } from "@/lib/actions";
 import { getSession } from "@/lib/session";
 import { asRecs, likedIds, recipientsByRec } from "@/lib/queries";
@@ -49,6 +49,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       >
         <Link href="/profile" className="btn-ghost py-2">
           <Pencil size={14} /> Edit profile
+        </Link>
+        <Link href="/me/ignored" className="btn-ghost py-2">
+          <EyeOff size={14} /> Ignored
         </Link>
         <form action={signOut}>
           <SubmitButton variant="ghost" className="py-2 text-muted" pendingText="Signing out…">

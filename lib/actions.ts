@@ -215,6 +215,33 @@ export async function toggleLike(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Adds a recommendation to your watch list, ignores it, or (kind = "") clears the mark. */
+export async function setMark(recId: string, kind: "watch" | "ignore" | "") {
+  const { supabase, user } = await requireUser();
+  const table = () => supabase.from("recommendation_marks");
+  let error: { message: string } | null = null;
+
+  if (!kind) {
+    ({ error } = await table().delete().eq("user_id", user.id).eq("recommendation_id", recId));
+  } else {
+    // Not an upsert: ON CONFLICT DO UPDATE needs UPDATE rights on every column, but users may only
+    // change `kind` / `created_at`. Update an existing mark, else insert a new one.
+    const res = await table()
+      .update({ kind, created_at: new Date().toISOString() })
+      .eq("user_id", user.id)
+      .eq("recommendation_id", recId)
+      .select("recommendation_id");
+    error = res.error;
+    if (!error && !res.data?.length) {
+      ({ error } = await table().insert({ user_id: user.id, recommendation_id: recId, kind }));
+    }
+  }
+
+  if (error) return { error: "Couldn't save that. Please try again." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
 // ---------------------------------------------------------------------------
 // Friends
 // ---------------------------------------------------------------------------

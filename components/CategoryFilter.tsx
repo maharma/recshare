@@ -2,7 +2,22 @@ import Link from "next/link";
 import clsx from "clsx";
 import { CATEGORIES } from "@/lib/types";
 
-export function CategoryFilter({ active, basePath }: { active: string | null; basePath: string }) {
+export function CategoryFilter({
+  active,
+  basePath,
+  params,
+}: {
+  active: string | null;
+  basePath: string;
+  /** Other query params to keep on every link (e.g. the feed's watch-list view). */
+  params?: Record<string, string>;
+}) {
+  const href = (c: string | null) => {
+    const q = new URLSearchParams(params);
+    if (c) q.set("c", c);
+    const s = q.toString();
+    return s ? `${basePath}?${s}` : basePath;
+  };
   const items = [{ value: null, label: "All", emoji: "" }, ...CATEGORIES];
   return (
     <nav aria-label="Filter by category" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
@@ -11,7 +26,7 @@ export function CategoryFilter({ active, basePath }: { active: string | null; ba
         return (
           <Link
             key={c.value ?? "all"}
-            href={c.value ? `${basePath}?c=${c.value}` : basePath}
+            href={href(c.value)}
             aria-current={on ? "page" : undefined}
             className={clsx(
               "shrink-0 rounded-full border px-3 py-1.5 text-sm transition",
