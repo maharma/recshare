@@ -44,6 +44,7 @@ export default function LoginPage() {
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"enter" | "verify">("enter");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,6 +56,7 @@ export default function LoginPage() {
   async function signInWithGoogle() {
     setError(null);
     setBusy(true);
+    setGoogleBusy(true);
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/confirm` },
@@ -62,6 +64,7 @@ export default function LoginPage() {
     // On success the browser navigates away to Google, so we only get here on failure.
     if (error) {
       setBusy(false);
+      setGoogleBusy(false);
       setError(error.message);
     }
   }
@@ -128,8 +131,8 @@ export default function LoginPage() {
           {step === "enter" ? (
             <form onSubmit={sendCode} className="space-y-4">
               <button type="button" onClick={signInWithGoogle} className="btn-ghost w-full" disabled={busy}>
-                <GoogleLogo />
-                Continue with Google
+                {googleBusy ? <Loader2 size={16} className="animate-spin" /> : <GoogleLogo />}
+                {googleBusy ? "Opening Google…" : "Continue with Google"}
               </button>
               <div className="flex items-center gap-3 text-xs text-muted">
                 <span className="h-px flex-1 bg-line" />

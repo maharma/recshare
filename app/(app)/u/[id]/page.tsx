@@ -71,7 +71,7 @@ export default async function UserPage({
         {isFriend && (
           <form action={removeFriendship}>
             <input type="hidden" name="id" value={friendship.id} />
-            <ConfirmButton variant="ghost" className="py-2 text-muted" message={`Remove ${name} from your friends?`}>
+            <ConfirmButton variant="ghost" className="py-2 text-muted" message={`Remove ${name} from your friends?`} pendingText="Removing…">
               <UserMinus size={14} /> Unfriend
             </ConfirmButton>
           </form>
@@ -81,13 +81,13 @@ export default async function UserPage({
             <form action={respondFriendRequest}>
               <input type="hidden" name="id" value={friendship.id} />
               <input type="hidden" name="accept" value="true" />
-              <SubmitButton className="py-2">
+              <SubmitButton className="py-2" pendingText="Accepting…">
                 <Check size={14} /> Accept request
               </SubmitButton>
             </form>
             <form action={respondFriendRequest}>
               <input type="hidden" name="id" value={friendship.id} />
-              <SubmitButton variant="ghost" className="py-2">
+              <SubmitButton variant="ghost" className="py-2" pendingText="Declining…">
                 <X size={14} /> Decline
               </SubmitButton>
             </form>

@@ -235,7 +235,11 @@ export function RecForm({
 
       <FormMessage state={state} />
 
-      <SubmitButton className="w-full" disabled={friends.length === 0 || recipients.size === 0}>
+      <SubmitButton
+        className="w-full"
+        disabled={friends.length === 0 || recipients.size === 0}
+        pendingText={rec ? "Saving…" : "Sending recommendation…"}
+      >
         {rec ? "Save changes" : "Send recommendation"}
       </SubmitButton>
     </form>

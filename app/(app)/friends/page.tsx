@@ -110,7 +110,7 @@ export default async function FriendsPage() {
             <PersonRow key={f.id} person={f.addressee} sub={`Sent ${timeAgo(f.created_at)}`}>
               <form action={removeFriendship}>
                 <input type="hidden" name="id" value={f.id} />
-                <SubmitButton variant="ghost" className="px-3 py-2 text-muted">
+                <SubmitButton variant="ghost" className="px-3 py-2 text-muted" pendingText="Cancelling…">
                   Cancel
                 </SubmitButton>
               </form>

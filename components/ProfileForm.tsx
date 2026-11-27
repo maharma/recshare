@@ -110,7 +110,7 @@ export function ProfileForm({
       </div>
 
       <FormMessage state={state} />
-      <SubmitButton className="w-full">{onboarding ? "Continue" : "Save profile"}</SubmitButton>
+      <SubmitButton className="w-full" pendingText="Saving…">{onboarding ? "Continue" : "Save profile"}</SubmitButton>
     </form>
   );
 }

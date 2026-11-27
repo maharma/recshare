@@ -51,7 +51,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           <Pencil size={14} /> Edit profile
         </Link>
         <form action={signOut}>
-          <SubmitButton variant="ghost" className="py-2 text-muted">
+          <SubmitButton variant="ghost" className="py-2 text-muted" pendingText="Signing out…">
             <LogOut size={14} /> Sign out
           </SubmitButton>
         </form>
