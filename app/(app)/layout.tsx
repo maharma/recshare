@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-base">⭐</span>
-            RecShare
+            Tipster
           </Link>
           <TopNav me={profile} pending={pending} />
         </div>

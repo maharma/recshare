@@ -143,7 +143,7 @@ export function AddFriendForm() {
 
       {showEmpty && (
         <p className="text-sm text-muted">
-          No one found. Names match partially; emails must be typed in full. Not on RecShare yet? Invite them below!
+          No one found. Names match partially; emails must be typed in full. Not on Tipster yet? Invite them below!
         </p>
       )}
       {searchError && (

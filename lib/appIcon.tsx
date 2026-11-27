@@ -1,5 +1,5 @@
 /**
- * The RecShare app icon, drawn for next/og's ImageResponse: an orange tile with a white
+ * The Tipster app icon, drawn for next/og's ImageResponse: an orange tile with a white
  * speech bubble holding an orange heart ("a recommendation from a friend").
  * `inset` shrinks the artwork for maskable icons, whose edges the OS may crop.
  */

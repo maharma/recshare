@@ -123,7 +123,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-2xl">
             ⭐
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">RecShare</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Tipster</h1>
           <p className="mt-1 text-sm text-muted">Movies, books and places, recommended by your friends.</p>
         </div>
 

@@ -11,7 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { InviteButton } from "@/components/InviteButton";
 import { SubmitButton } from "@/components/SubmitButton";
 
-export const metadata = { title: "Friends · RecShare" };
+export const metadata = { title: "Friends · Tipster" };
 
 function PersonRow({ person, sub, children }: { person: Author; sub?: string; children?: React.ReactNode }) {
   return (
@@ -66,7 +66,7 @@ export default async function FriendsPage() {
       <div className="card space-y-4 p-5">
         <AddFriendForm />
         <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="h-px flex-1 bg-line" /> not on RecShare yet? <span className="h-px flex-1 bg-line" />
+          <span className="h-px flex-1 bg-line" /> not on Tipster yet? <span className="h-px flex-1 bg-line" />
         </div>
         <InviteButton url={inviteUrl} />
       </div>

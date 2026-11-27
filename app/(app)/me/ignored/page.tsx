@@ -6,7 +6,7 @@ import { REC_SELECT } from "@/lib/types";
 import { EmptyState } from "@/components/EmptyState";
 import { RecCard } from "@/components/RecCard";
 
-export const metadata = { title: "Ignored · RecShare" };
+export const metadata = { title: "Ignored · Tipster" };
 
 export default async function IgnoredPage() {
   const { supabase, user } = await getSession();

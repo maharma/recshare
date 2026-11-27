@@ -6,10 +6,10 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "RecShare: recommendations from friends",
+  title: "Tipster: recommendations from friends",
   description: "Share and discover movies, books, places and more, recommended by people you know.",
-  applicationName: "RecShare",
-  appleWebApp: { capable: true, title: "RecShare", statusBarStyle: "default" },
+  applicationName: "Tipster",
+  appleWebApp: { capable: true, title: "Tipster", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 

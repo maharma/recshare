@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "RecShare",
-    short_name: "RecShare",
+    name: "Tipster",
+    short_name: "Tipster",
     description: "Share and discover movies, books, places and more, recommended by people you know.",
     start_url: "/",
     scope: "/",

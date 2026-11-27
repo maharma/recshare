@@ -10,7 +10,7 @@ import { ProfileHeader } from "@/components/ProfileHeader";
 import { RecCard } from "@/components/RecCard";
 import { SubmitButton } from "@/components/SubmitButton";
 
-export const metadata = { title: "Your profile · RecShare" };
+export const metadata = { title: "Your profile · Tipster" };
 
 export default async function MePage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const sp = await searchParams;

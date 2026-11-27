@@ -7,10 +7,10 @@ export function InviteButton({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
 
   async function onClick() {
-    const text = "I'm sharing movies, books and places I love on RecShare. Join me!";
+    const text = "I'm sharing movies, books and places I love on Tipster. Join me!";
     if (navigator.share) {
       try {
-        await navigator.share({ title: "RecShare", text, url });
+        await navigator.share({ title: "Tipster", text, url });
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
@@ -28,7 +28,7 @@ export function InviteButton({ url }: { url: string }) {
   return (
     <button type="button" onClick={onClick} className="btn-ghost w-full">
       {copied ? <Check size={16} /> : <Share2 size={16} />}
-      {copied ? "Invite copied" : "Invite friends to RecShare"}
+      {copied ? "Invite copied" : "Invite friends to Tipster"}
     </button>
   );
 }

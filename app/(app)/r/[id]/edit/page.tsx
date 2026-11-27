@@ -6,7 +6,7 @@ import { asRecs, listFriends, listRecipients } from "@/lib/queries";
 import { REC_SELECT } from "@/lib/types";
 import { RecForm } from "@/components/RecForm";
 
-export const metadata = { title: "Edit recommendation · RecShare" };
+export const metadata = { title: "Edit recommendation · Tipster" };
 
 export default async function EditRecPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

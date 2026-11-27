@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { ProfileForm } from "@/components/ProfileForm";
 
-export const metadata = { title: "Edit profile · RecShare" };
+export const metadata = { title: "Edit profile · Tipster" };
 
 export default async function EditProfilePage() {
   const { supabase, user, profile } = await getSession();

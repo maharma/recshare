@@ -274,7 +274,7 @@ export async function sendFriendRequest(_prev: FormState, formData: FormData): P
     .select("id, display_name")
     .eq("id", targetId)
     .maybeSingle();
-  if (!target) return { error: "That person isn't on RecShare anymore." };
+  if (!target) return { error: "That person isn't on Tipster anymore." };
   const name = target.display_name || "They";
 
   const { data: existing } = await supabase

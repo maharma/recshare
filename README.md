@@ -1,4 +1,4 @@
-# RecShare
+# Tipster
 
 Share movies, shows, books, places, food and music with your friends — and see what they recommend.
 

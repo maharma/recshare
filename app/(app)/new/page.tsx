@@ -2,7 +2,7 @@ import { getSession } from "@/lib/session";
 import { listFriends } from "@/lib/queries";
 import { RecForm } from "@/components/RecForm";
 
-export const metadata = { title: "Recommend something · RecShare" };
+export const metadata = { title: "Recommend something · Tipster" };
 
 export default async function NewRecPage() {
   const { supabase, user } = await getSession();

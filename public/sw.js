@@ -1,4 +1,4 @@
-// RecShare service worker.
+// Tipster service worker.
 // - Pages and API calls always go to the network (they're personal and change often), with an
 //   offline page as the fallback when there's no connection.
 // - Next.js build assets (/_next/static, content-hashed and immutable) and icons are cached
