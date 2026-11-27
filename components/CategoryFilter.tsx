@@ -1,6 +1,7 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { CATEGORIES } from "@/lib/types";
+import { LinkPending } from "./LinkPending";
 
 export function CategoryFilter({
   active,
@@ -35,6 +36,7 @@ export function CategoryFilter({
           >
             {c.emoji && <span className="mr-1">{c.emoji}</span>}
             {c.label}
+            <LinkPending />
           </Link>
         );
       })}

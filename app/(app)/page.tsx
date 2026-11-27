@@ -1,18 +1,69 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { getSession } from "@/lib/session";
 import { asRecs, likedIds, marksFor } from "@/lib/queries";
-import { isCategory, PAGE_SIZE, REC_SELECT } from "@/lib/types";
+import { isCategory, PAGE_SIZE, REC_SELECT, type Category } from "@/lib/types";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
+import { LinkPending } from "@/components/LinkPending";
 import { RecCard } from "@/components/RecCard";
 
-export default async function FeedPage({ searchParams }: { searchParams: Promise<{ c?: string; page?: string; v?: string }> }) {
+type FeedParams = { category: Category | null; watchView: boolean; page: number };
+
+export default async function FeedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string; page?: string; v?: string }>;
+}) {
   const sp = await searchParams;
   const category = isCategory(sp.c) ? sp.c : null;
   const watchView = sp.v === "watch";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
-  const { supabase, user, profile } = await getSession();
+  const { profile } = await getSession();
+  const viewParams: Record<string, string> = watchView ? { v: "watch" } : {};
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">Hi {profile.display_name?.split(" ")[0]} 👋</h1>
+        <p className="text-sm text-muted">What your friends have recommended to you.</p>
+      </div>
+
+      <nav aria-label="Feed view" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
+        {[
+          { label: "All", on: !watchView, href: category ? `/?c=${category}` : "/" },
+          { label: "🔖 Watch list", on: watchView, href: category ? `/?v=watch&c=${category}` : "/?v=watch" },
+        ].map((t) => (
+          <Link
+            key={t.label}
+            href={t.href}
+            aria-current={t.on ? "page" : undefined}
+            className={clsx(
+              "inline-flex items-center rounded-full px-3 py-1 transition",
+              t.on ? "bg-accent text-accent-ink" : "text-muted hover:text-ink",
+            )}
+          >
+            {t.label}
+            <LinkPending />
+          </Link>
+        ))}
+      </nav>
+
+      <CategoryFilter active={category} basePath="/" params={viewParams} />
+
+      {/* A new key per view/category/page makes this boundary show the skeleton on every switch,
+          instead of leaving the old list on screen until the new one is ready. */}
+      <Suspense key={`${watchView}|${category}|${page}`} fallback={<FeedSkeleton />}>
+        <FeedList category={category} watchView={watchView} page={page} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function FeedList({ category, watchView, page }: FeedParams) {
+  const { supabase, user } = await getSession();
 
   // RLS limits this to your own recommendations and those friends sent to you; the feed shows only the latter.
   // Your own live on your profile (/me). Embedded marks are RLS-limited to your own.
@@ -39,47 +90,20 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const recs = rows.slice(0, PAGE_SIZE);
   const recIds = recs.map((r) => r.id);
   const [liked, marks] = await Promise.all([likedIds(supabase, user.id, recIds), marksFor(supabase, user.id, recIds)]);
-  const viewParams: Record<string, string> = watchView ? { v: "watch" } : {};
 
   const pageHref = (p: number) => {
-    const q = new URLSearchParams(viewParams);
+    const q = new URLSearchParams(watchView ? { v: "watch" } : {});
     if (category) q.set("c", category);
     if (p > 1) q.set("page", String(p));
     const s = q.toString();
     return s ? `/?${s}` : "/";
   };
 
+  if (error) return <p className="text-sm text-danger">Couldn&apos;t load the feed: {error.message}</p>;
+
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">Hi {profile.display_name?.split(" ")[0]} 👋</h1>
-        <p className="text-sm text-muted">What your friends have recommended to you.</p>
-      </div>
-
-      <nav aria-label="Feed view" className="inline-flex rounded-full border border-line bg-card p-1 text-sm">
-        {[
-          { label: "All", on: !watchView, href: category ? `/?c=${category}` : "/" },
-          { label: "🔖 Watch list", on: watchView, href: category ? `/?v=watch&c=${category}` : "/?v=watch" },
-        ].map((t) => (
-          <Link
-            key={t.label}
-            href={t.href}
-            aria-current={t.on ? "page" : undefined}
-            className={clsx(
-              "rounded-full px-3 py-1 transition",
-              t.on ? "bg-accent text-accent-ink" : "text-muted hover:text-ink",
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-
-      <CategoryFilter active={category} basePath="/" params={viewParams} />
-
-      {error && <p className="text-sm text-danger">Couldn&apos;t load the feed: {error.message}</p>}
-
-      {!error && recs.length === 0 ? (
+      {recs.length === 0 ? (
         watchView ? (
           <EmptyState emoji="🔖" title="Your watch list is empty">
             Tap <span className="font-medium">Watch list</span> on any recommendation to save it here for later.{" "}
@@ -122,6 +146,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
           {page > 1 ? (
             <Link href={pageHref(page - 1)} className="btn-ghost">
               ← Newer
+              <LinkPending />
             </Link>
           ) : (
             <span />
@@ -129,6 +154,7 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
           {hasMore && (
             <Link href={pageHref(page + 1)} className="btn-ghost">
               Older →
+              <LinkPending />
             </Link>
           )}
         </div>
