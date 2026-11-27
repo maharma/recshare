@@ -219,19 +219,35 @@ export async function toggleLike(formData: FormData) {
 // Friends
 // ---------------------------------------------------------------------------
 
+export type PersonResult = {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  relation: "friends" | "outgoing" | "incoming" | null;
+};
+
+/** People search for the add-friend box: partial name, or a full email / mobile number. */
+export async function searchPeople(query: string): Promise<{ results: PersonResult[]; error?: string }> {
+  const { supabase } = await requireUser();
+  const q = query.trim();
+  if (q.length < 2) return { results: [] };
+  const { data, error } = await supabase.rpc("search_users", { q });
+  if (error) return { results: [], error: error.message };
+  return { results: (data ?? []) as PersonResult[] };
+}
+
 export async function sendFriendRequest(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, user } = await requireUser();
-  const contact = str(formData, "contact");
-  if (!contact) return { error: "Enter an email or mobile number." };
+  const targetId = str(formData, "user_id");
+  if (!targetId) return { error: "Pick someone to add." };
+  if (targetId === user.id) return { error: "That's you!" };
 
-  const { data: found, error } = await supabase.rpc("find_user", { contact });
-  if (error) return { error: error.message };
-  const target = (found as { id: string; display_name: string | null }[] | null)?.[0];
-  if (!target) {
-    return {
-      error: "No one on RecShare uses that email or number yet. Invite them with your link below!",
-    };
-  }
+  const { data: target } = await supabase
+    .from("profiles")
+    .select("id, display_name")
+    .eq("id", targetId)
+    .maybeSingle();
+  if (!target) return { error: "That person isn't on RecShare anymore." };
   const name = target.display_name || "They";
 
   const { data: existing } = await supabase
