@@ -6,8 +6,9 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Tipster: recommendations from friends",
-  description: "Share and discover movies, books, places and more, recommended by people you know.",
+  title: "Tipster: tips from the people closest to you",
+  description:
+    "Recommend the movies, books and places you love, and see what friends and family recommend to you in one feed. Save the good ones to your watch list and ignore the rest.",
   applicationName: "Tipster",
   appleWebApp: { capable: true, title: "Tipster", statusBarStyle: "default" },
   formatDetection: { telephone: false },

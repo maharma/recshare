@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Smartphone, ArrowLeft, Loader2 } from "lucide-react";
+import { Mail, Smartphone, ArrowLeft, Loader2, Send, Users, Bookmark } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { toE164 } from "@/lib/types";
 
@@ -124,7 +124,21 @@ export default function LoginPage() {
             ⭐
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Tipster</h1>
-          <p className="mt-1 text-sm text-muted">Movies, books and places, recommended by your friends.</p>
+          <p className="mt-1">Tips from the people closest to you.</p>
+          <ul className="mx-auto mt-5 w-fit space-y-2.5 text-left text-sm text-balance text-muted">
+            <li className="flex items-start gap-2.5">
+              <Send size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+              Recommend movies, books, places and more
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Users size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+              See all your loved ones&apos; picks in one feed
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Bookmark size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+              Save picks to your watch list or ignore them
+            </li>
+          </ul>
         </div>
 
         <div className="card p-6 shadow-sm">

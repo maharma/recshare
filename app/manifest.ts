@@ -5,7 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Tipster",
     short_name: "Tipster",
-    description: "Share and discover movies, books, places and more, recommended by people you know.",
+    description:
+      "Recommend the movies, books and places you love, and see what friends and family recommend to you in one feed. Save the good ones to your watch list and ignore the rest.",
     start_url: "/",
     scope: "/",
     display: "standalone",
