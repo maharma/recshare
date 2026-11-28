@@ -5,10 +5,22 @@ import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
+const description =
+  "Recommend the movies, books and places you love, and see what friends and family recommend to you in one feed. Save the good ones to your watch list and ignore the rest.";
+
 export const metadata: Metadata = {
+  // Makes the share-preview image URL absolute (app/opengraph-image.tsx).
+  metadataBase: new URL("https://www.gotipster.app"),
   title: "Tipster: tips from the people closest to you",
-  description:
-    "Recommend the movies, books and places you love, and see what friends and family recommend to you in one feed. Save the good ones to your watch list and ignore the rest.",
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Tipster",
+    title: "Tipster: tips from the people closest to you",
+    description,
+    url: "/",
+  },
+  twitter: { card: "summary_large_image" },
   applicationName: "Tipster",
   appleWebApp: { capable: true, title: "Tipster", statusBarStyle: "default" },
   formatDetection: { telephone: false },
