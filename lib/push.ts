@@ -17,15 +17,22 @@ const MAX_AGE_MS = 10 * 60_000;
 
 let vapidSet = false;
 
-/** Server Supabase client that bypasses RLS, or null when push isn't configured in this environment. */
+const env = (name: string) => process.env[name]?.trim() || undefined;
+
+/** Server Supabase client that bypasses RLS, or null when push isn't (correctly) configured here. */
 export function pushAdmin(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  const url = env("NEXT_PUBLIC_SUPABASE_URL");
+  const secret = env("SUPABASE_SECRET_KEY");
+  const publicKey = env("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
+  const privateKey = env("VAPID_PRIVATE_KEY");
   if (!url || !secret || !publicKey || !privateKey) return null;
   if (!vapidSet) {
-    webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.gotipster.app", publicKey, privateKey);
+    try {
+      webpush.setVapidDetails(env("VAPID_SUBJECT") || "https://www.gotipster.app", publicKey, privateKey);
+    } catch (e) {
+      console.error("Push disabled: VAPID keys are invalid:", e instanceof Error ? e.message : e);
+      return null;
+    }
     vapidSet = true;
   }
   return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });

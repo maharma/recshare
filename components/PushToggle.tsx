@@ -20,6 +20,27 @@ const isInstalled = () =>
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
+/** Whether a subscription was made with the server's current VAPID key (after a key change, old ones can't receive). */
+function madeWithCurrentKey(sub: PushSubscription) {
+  const key = sub.options?.applicationServerKey;
+  if (!key || !VAPID_PUBLIC_KEY) return true; // can't tell; let the server find out
+  const have = new Uint8Array(key);
+  const want = base64UrlToBytes(VAPID_PUBLIC_KEY);
+  return have.length === want.length && have.every((b, i) => b === want[i]);
+}
+
+/** This device's usable subscription, dropping one made with an old key. */
+async function currentSubscription(reg: ServiceWorkerRegistration | undefined) {
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub && !madeWithCurrentKey(sub)) {
+    await sub.unsubscribe().catch(() => {});
+    return null;
+  }
+  return sub ?? null;
+}
+
+const SAVE_FAILED = { error: "Couldn't turn on notifications. Please try again." };
+
 /** The service worker, registering it if needed (ServiceWorker.tsx registers it on load only in production). */
 async function registration() {
   return (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
@@ -48,11 +69,12 @@ export function PushToggle() {
     (async () => {
       if (!pushSupported()) return setStatus(isIOS() && !isInstalled() ? "install" : "unsupported");
       if (Notification.permission === "denied") return setStatus("denied");
-      const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+      const sub = await currentSubscription(await navigator.serviceWorker.getRegistration());
       if (sub && Notification.permission === "granted") {
-        setStatus("on");
-        // Keep the server's copy current (the browser may have rotated it, or another account used this device).
-        savePushSubscription(sub.toJSON()).catch(() => {});
+        // Re-save so the server's copy is current (the browser may have rotated it, or another account used
+        // this device), and only show "on" if the server actually has it.
+        const res = await savePushSubscription(sub.toJSON()).catch(() => SAVE_FAILED);
+        setStatus(res.error ? "off" : "on");
       } else {
         setStatus("off");
       }
@@ -72,11 +94,12 @@ export function PushToggle() {
       const reg = await registration();
       await navigator.serviceWorker.ready;
       const sub =
-        (await reg.pushManager.getSubscription()) ??
+        (await currentSubscription(reg)) ??
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(VAPID_PUBLIC_KEY!) }));
-      const res = await savePushSubscription(sub.toJSON());
+      const res = await savePushSubscription(sub.toJSON()).catch(() => SAVE_FAILED);
       if (res.error) {
-        await sub.unsubscribe();
+        // Don't leave the browser subscribed when the server doesn't have it.
+        await sub.unsubscribe().catch(() => {});
         setNote({ text: res.error, error: true });
         return;
       }

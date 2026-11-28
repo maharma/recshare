@@ -387,6 +387,7 @@ export async function deletePushSubscription(endpoint: string) {
 
 export async function sendTestPush(): Promise<{ error?: string }> {
   const { user } = await requireUser();
+  if (!pushAdmin()) return { error: "Push notifications aren't set up on this server." };
   const sent = await pushTest(user.id);
   return sent ? {} : { error: "Couldn't reach this device. Try turning notifications off and on again." };
 }
