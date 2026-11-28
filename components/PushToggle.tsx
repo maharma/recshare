@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BellOff, BellRing, Loader2, Smartphone } from "lucide-react";
 import { deletePushSubscription, savePushSubscription, sendTestPush } from "@/lib/actions";
+import { isInstalled, isIOS } from "@/lib/device";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -13,11 +14,6 @@ function base64UrlToBytes(base64Url: string) {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-const isIOS = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const isInstalled = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 /** Whether a subscription was made with the server's current VAPID key (after a key change, old ones can't receive). */

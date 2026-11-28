@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { CAPTURE_INSTALL_EVENT } from "@/lib/device";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -38,9 +40,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_EVENT }} />
+      </head>
       <body className={`${geistSans.variable} antialiased`}>
         {children}
         <ServiceWorker />
+        <InstallPrompt />
       </body>
     </html>
   );

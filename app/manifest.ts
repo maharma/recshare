@@ -19,6 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Itself: lets InstallPrompt ask Chromium whether the app is already installed.
+    related_applications: [{ platform: "webapp", url: "https://www.gotipster.app/manifest.webmanifest", id: "/" }],
     shortcuts: [
       { name: "Recommend something", url: "/new", icons: [{ src: "/icons/192.png", sizes: "192x192" }] },
       { name: "Watch list", url: "/?v=watch", icons: [{ src: "/icons/192.png", sizes: "192x192" }] },
