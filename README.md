@@ -24,6 +24,9 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
    - Optional: enable the Phone provider with an SMS provider (Twilio, MessageBird, …) for mobile sign-in.
    - Under URL Configuration, add `http://localhost:3000/auth/confirm` (and your production URL) to the redirect URLs.
 4. **Environment**: copy `.env.example` to `.env.local` and fill in the project URL and anon/publishable key.
+   For phone push notifications also set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`
+   (`npx web-push generate-vapid-keys`) and the project's secret key as `SUPABASE_SECRET_KEY` (server only).
+   Without them everything else works; there's just no push.
 5. Run it:
    ```bash
    npm install

@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { isCategory } from "@/lib/types";
+import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -181,6 +183,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
     return { error: recipErr };
   }
 
+  after(() => pushNotificationsFrom(user.id));
   revalidatePath("/");
   redirect(`/r/${recId}`);
 }
@@ -305,6 +308,7 @@ export async function sendFriendRequest(_prev: FormState, formData: FormData): P
   if (existing && existing.requester_id === target.id) {
     // They already asked us: accept it.
     await supabase.from("friendships").update({ status: "accepted" }).eq("id", existing.id);
+    after(() => pushNotificationsFrom(user.id));
     revalidatePath("/", "layout");
     return { message: `${name} had already sent you a request. You're now friends!` };
   }
@@ -315,6 +319,7 @@ export async function sendFriendRequest(_prev: FormState, formData: FormData): P
     .insert({ requester_id: user.id, addressee_id: target.id });
   if (insErr) return { error: insErr.message };
 
+  after(() => pushNotificationsFrom(user.id));
   revalidatePath("/friends");
   return { message: `Friend request sent to ${name}.` };
 }
@@ -324,6 +329,7 @@ export async function respondFriendRequest(formData: FormData) {
   const id = str(formData, "id");
   if (str(formData, "accept") === "true") {
     await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).eq("addressee_id", user.id);
+    after(() => pushNotificationsFrom(user.id));
   } else {
     await supabase.from("friendships").delete().eq("id", id);
   }
@@ -351,4 +357,36 @@ export async function markNotificationsRead(recommendationId?: string) {
   if (typeof recommendationId === "string") query = query.eq("recommendation_id", recommendationId);
   await query;
   revalidatePath("/", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Push notifications (this device's subscription; sending lives in lib/push.ts)
+// ---------------------------------------------------------------------------
+
+/** Saves this device's push subscription for the signed-in user (moving it over if another account had it). */
+export async function savePushSubscription(sub: unknown): Promise<{ error?: string }> {
+  const { user } = await requireUser();
+  if (!isValidSubscription(sub)) return { error: "This browser gave an unexpected push subscription." };
+  const admin = pushAdmin();
+  if (!admin) return { error: "Push notifications aren't set up on this server." };
+  const { error } = await admin
+    .from("push_subscriptions")
+    .upsert(
+      { endpoint: sub.endpoint, user_id: user.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+      { onConflict: "endpoint" },
+    );
+  return error ? { error: "Couldn't turn on notifications. Please try again." } : {};
+}
+
+/** Stops pushes to this device (turning notifications off, or signing out). */
+export async function deletePushSubscription(endpoint: string) {
+  const { user } = await requireUser();
+  if (typeof endpoint !== "string") return;
+  await pushAdmin()?.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", user.id);
+}
+
+export async function sendTestPush(): Promise<{ error?: string }> {
+  const { user } = await requireUser();
+  const sent = await pushTest(user.id);
+  return sent ? {} : { error: "Couldn't reach this device. Try turning notifications off and on again." };
 }

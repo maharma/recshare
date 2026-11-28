@@ -8,6 +8,7 @@ import { NOTIFICATION_SELECT, type AppNotification } from "@/lib/types";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 import { MarkNotificationsRead, NotificationRow } from "@/components/MarkNotificationsRead";
+import { PushToggle } from "@/components/PushToggle";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export const metadata = { title: "Notifications · Tipster" };
@@ -58,6 +59,7 @@ export default async function NotificationsPage() {
     <div className="space-y-4">
       <h1 className="text-xl font-bold tracking-tight">Notifications</h1>
       <MarkNotificationsRead unread={count ?? 0} />
+      <PushToggle />
 
       {error ? (
         <p className="text-sm text-danger">Couldn&apos;t load notifications: {error.message}</p>

@@ -16,7 +16,7 @@ const STALE_MS = 60_000;
  * Listens for new notifications while the app is open: refreshes the page (so badges update) and
  * pops up a toast. Mounted once in the signed-in layout.
  */
-export function NotificationListener({ userId }: { userId: string }) {
+export function NotificationListener({ userId, unread }: { userId: string; unread: number }) {
   const router = useRouter();
   const pathname = usePathname();
   const pathRef = useRef(pathname);
@@ -60,6 +60,12 @@ export function NotificationListener({ userId }: { userId: string }) {
       unsubscribe();
     };
   }, [userId, router]);
+
+  // Badge on the installed app's icon (where supported) matches the bell.
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    (unread ? nav.setAppBadge?.(unread) : nav.clearAppBadge?.())?.catch(() => {});
+  }, [unread]);
 
   useEffect(() => {
     let hiddenAt = 0;

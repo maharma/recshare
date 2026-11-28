@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { EyeOff, LogOut, Pencil } from "lucide-react";
-import { signOut } from "@/lib/actions";
+import { EyeOff, Pencil } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { asRecs, likedIds, recipientsByRec } from "@/lib/queries";
 import { isCategory, REC_SELECT } from "@/lib/types";
@@ -9,7 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Footer } from "@/components/Footer";
 import { ProfileHeader } from "@/components/ProfileHeader";
 import { RecCard } from "@/components/RecCard";
-import { SubmitButton } from "@/components/SubmitButton";
+import { SignOutButton } from "@/components/SignOutButton";
 
 export const metadata = { title: "Your profile · Tipster" };
 
@@ -54,11 +53,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <Link href="/me/ignored" className="btn-ghost py-2">
           <EyeOff size={14} /> Ignored
         </Link>
-        <form action={signOut}>
-          <SubmitButton variant="ghost" className="py-2 text-muted" pendingText="Signing out…">
-            <LogOut size={14} /> Sign out
-          </SubmitButton>
-        </form>
+        <SignOutButton />
       </ProfileHeader>
 
       <div className="flex items-center justify-between pt-2">

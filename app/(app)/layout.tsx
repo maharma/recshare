@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <NotificationBell unread={unread} className="-mr-2 sm:hidden" />
         </div>
       </header>
-      <NotificationListener userId={user.id} />
+      <NotificationListener userId={user.id} unread={unread} />
       <main className="mx-auto max-w-2xl px-4 pt-5 pb-28 sm:pb-12">{children}</main>
       <BottomNav me={profile} pending={pending} />
     </>
