@@ -2,14 +2,13 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Check, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import clsx from "clsx";
 import { saveRecommendation } from "@/lib/actions";
 import { CATEGORIES, type Author, type Category, type Recommendation } from "@/lib/types";
-import { displayName } from "@/lib/format";
-import { Avatar } from "./Avatar";
 import { FormMessage } from "./FormMessage";
 import { ImagePicker } from "./ImagePicker";
+import { RecipientPicker } from "./RecipientPicker";
 import { SubmitButton } from "./SubmitButton";
 
 const TITLE_HINTS: Record<Category, string> = {
@@ -25,22 +24,18 @@ const TITLE_HINTS: Record<Category, string> = {
 export function RecForm({
   rec,
   friends,
+  recentIds = [],
   initialRecipients = [],
 }: {
   rec?: Recommendation;
   friends: Author[];
+  /** Friends this person sent recommendations to most recently, newest first. */
+  recentIds?: string[];
   initialRecipients?: string[];
 }) {
   const [state, action] = useActionState(saveRecommendation, undefined);
   const [recipients, setRecipients] = useState<Set<string>>(() => new Set(initialRecipients));
   const allSelected = friends.length > 0 && friends.every((f) => recipients.has(f.id));
-  const toggle = (id: string) =>
-    setRecipients((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   const [category, setCategory] = useState<Category>(rec?.category ?? "movie");
   const [rating, setRating] = useState<number>(rec?.rating ?? 0);
   const [hover, setHover] = useState(0);
@@ -198,32 +193,12 @@ export function RecForm({
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
-              {friends.map((f) => {
-                const on = recipients.has(f.id);
-                return (
-                  <label
-                    key={f.id}
-                    className={clsx(
-                      "flex cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40",
-                      on ? "border-accent bg-accent-soft text-ink" : "border-line bg-card hover:bg-soft",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      name="recipients"
-                      value={f.id}
-                      checked={on}
-                      onChange={() => toggle(f.id)}
-                      className="sr-only"
-                    />
-                    <Avatar user={f} size="sm" />
-                    {displayName(f)}
-                    {on && <Check size={14} className="text-accent" />}
-                  </label>
-                );
-              })}
-            </div>
+            <RecipientPicker
+              friends={friends}
+              recentIds={recentIds}
+              selected={recipients}
+              onChange={setRecipients}
+            />
             <p className="mt-1.5 text-xs text-muted">
               {recipients.size === 0
                 ? "Only the friends you pick will see this."

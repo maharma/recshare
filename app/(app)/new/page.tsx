@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/session";
-import { listFriends } from "@/lib/queries";
+import { listFriends, recentRecipientIds } from "@/lib/queries";
 import { RecForm } from "@/components/RecForm";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -8,7 +8,10 @@ export const metadata = { title: "Recommend something · Tipster" };
 
 export default async function NewRecPage() {
   const { supabase, user } = await getSession();
-  const friends = await listFriends(supabase, user.id);
+  const [friends, recentIds] = await Promise.all([
+    listFriends(supabase, user.id),
+    recentRecipientIds(supabase, user.id),
+  ]);
   return (
     <div className="space-y-5">
       <div>
@@ -24,7 +27,7 @@ export default async function NewRecPage() {
         </EmptyState>
       ) : (
         <div className="card p-5">
-          <RecForm friends={friends} />
+          <RecForm friends={friends} recentIds={recentIds} />
         </div>
       )}
     </div>

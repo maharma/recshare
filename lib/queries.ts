@@ -44,6 +44,25 @@ export async function listRecipients(supabase: SupabaseClient, recId: string): P
   return ((data ?? []) as unknown as { recipient: Author | null }[]).flatMap((r) => (r.recipient ? [r.recipient] : []));
 }
 
+/**
+ * People the user most recently sent recommendations to, newest first, without repeats.
+ * Returns a few extra so callers can drop anyone who is no longer a friend and still have enough.
+ */
+export async function recentRecipientIds(supabase: SupabaseClient, userId: string, limit = 20) {
+  const { data } = await supabase
+    .from("recommendation_recipients")
+    .select("recipient_id, rec:recommendations!inner(user_id)")
+    .eq("rec.user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const ids: string[] = [];
+  for (const row of (data ?? []) as { recipient_id: string }[]) {
+    if (!ids.includes(row.recipient_id)) ids.push(row.recipient_id);
+    if (ids.length === limit) break;
+  }
+  return ids;
+}
+
 /** Recipients for several of the author's recommendations at once, keyed by recommendation id. */
 export async function recipientsByRec(supabase: SupabaseClient, recIds: string[]) {
   const map = new Map<string, Author[]>();
