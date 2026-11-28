@@ -36,6 +36,8 @@ export type Recommendation = {
   link_url: string | null;
   image_url: string | null;
   location_text: string | null;
+  /** Google Maps place; only loaded with REC_DETAIL_SELECT. */
+  place_id?: string | null;
   rating: number | null;
   created_at: string;
   author: Author | null;
@@ -45,6 +47,9 @@ export type Recommendation = {
 /** Select string used everywhere recommendations are listed (author + like count embedded). */
 export const REC_SELECT =
   "id, user_id, category, title, description, link_url, image_url, location_text, rating, created_at, author:profiles!recommendations_user_id_fkey(id, display_name, avatar_url), likes:recommendation_likes(count)";
+
+/** REC_SELECT plus what only the recommendation and edit pages need. */
+export const REC_DETAIL_SELECT = `${REC_SELECT}, place_id` as const;
 
 export const PAGE_SIZE = 20;
 

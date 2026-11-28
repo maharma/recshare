@@ -27,7 +27,7 @@ export default async function NewRecPage() {
         </EmptyState>
       ) : (
         <div className="card p-5">
-          <RecForm friends={friends} recentIds={recentIds} />
+          <RecForm friends={friends} recentIds={recentIds} placesEnabled={!!process.env.GOOGLE_PLACES_API_KEY} />
         </div>
       )}
     </div>

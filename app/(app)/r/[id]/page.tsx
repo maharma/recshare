@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Lock, MapPin, Pencil, Send, Trash2 } from "lucide-react";
+import clsx from "clsx";
 import { deleteRecommendation } from "@/lib/actions";
 import { getSession } from "@/lib/session";
 import { asRecs, likedIds, listRecipients, marksFor } from "@/lib/queries";
-import { categoryMeta, REC_SELECT, type Author } from "@/lib/types";
+import { isCoverUrl } from "@/lib/books";
+import { mapsUrl } from "@/lib/places";
+import { categoryMeta, REC_DETAIL_SELECT, type Author } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -20,7 +23,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
   if (!UUID.test(id)) notFound();
   const { supabase, user } = await getSession();
 
-  const { data } = await supabase.from("recommendations").select(REC_SELECT).eq("id", id).maybeSingle();
+  const { data } = await supabase.from("recommendations").select(REC_DETAIL_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound(); // missing, or not sent to you
   const [rec] = asRecs([data]);
 
@@ -54,7 +57,14 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       </Link>
 
       <article className="card overflow-hidden">
-        {rec.image_url && <img src={rec.image_url} alt="" className="max-h-[28rem] w-full bg-soft object-cover" />}
+        {rec.image_url && (
+          <img
+            src={rec.image_url}
+            alt=""
+            // Book covers are tall, so show them whole instead of cropping.
+            className={clsx("max-h-[28rem] w-full bg-soft", isCoverUrl(rec.image_url) ? "object-contain" : "object-cover")}
+          />
+        )}
         <div className="space-y-4 p-5">
           <Link href={mine ? "/me" : `/u/${rec.user_id}`} className="flex items-center gap-3">
             <Avatar user={rec.author} />
@@ -81,16 +91,16 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
 
           {rec.description && <p className="leading-relaxed whitespace-pre-wrap">{rec.description}</p>}
 
-          {(rec.location_text || rec.link_url) && (
+          {(rec.location_text || rec.place_id || rec.link_url) && (
             <div className="space-y-2 text-sm">
-              {rec.location_text && (
+              {(rec.location_text || rec.place_id) && (
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${rec.title}, ${rec.location_text}`)}`}
+                  href={mapsUrl(rec.title, rec.location_text, rec.place_id ?? null)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-muted hover:text-ink"
                 >
-                  <MapPin size={16} /> {rec.location_text}
+                  <MapPin size={16} /> {rec.location_text || "Open in Google Maps"}
                 </a>
               )}
               {rec.link_url && (

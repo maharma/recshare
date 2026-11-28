@@ -14,17 +14,27 @@ export function ImagePicker({
   removable = false,
   round = false,
   label = "Add a photo",
+  suggested,
 }: {
   name: string;
   initialUrl?: string | null;
   removable?: boolean;
   round?: boolean;
   label?: string;
+  /**
+   * An image offered automatically (e.g. a book cover), submitted as the field `name` = `value`. It shows
+   * unless there's a chosen file, or an existing image that `replacesInitial` doesn't allow replacing.
+   */
+  suggested?: { url: string; name: string; value: string; replacesInitial: boolean; onClear: () => void };
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(initialUrl ?? null);
   const [removed, setRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const showSuggested =
+    !!suggested && !preview?.startsWith("blob:") && (!preview || suggested.replacesInitial);
+  const shown = showSuggested ? suggested.url : preview;
 
   useEffect(() => {
     return () => {
@@ -46,6 +56,7 @@ export function ImagePicker({
   }
 
   function clear() {
+    if (showSuggested) return suggested.onClear();
     if (inputRef.current) inputRef.current.value = "";
     setPreview(null);
     setRemoved(true);
@@ -61,15 +72,15 @@ export function ImagePicker({
             "relative flex shrink-0 items-center justify-center overflow-hidden border border-dashed border-line bg-soft text-muted transition hover:border-accent hover:text-accent",
             round ? "h-20 w-20 rounded-full" : "h-24 w-24 rounded-xl",
           )}
-          aria-label={preview ? "Change photo" : label}
+          aria-label={shown ? "Change photo" : label}
         >
-          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
+          {shown ? <img src={shown} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={22} />}
         </button>
         <div className="text-sm">
           <button type="button" onClick={() => inputRef.current?.click()} className="font-medium text-accent">
-            {preview ? "Change photo" : label}
+            {shown ? "Change photo" : label}
           </button>
-          {preview && (removable || preview.startsWith("blob:")) && (
+          {shown && (showSuggested || removable || shown.startsWith("blob:")) && (
             <button type="button" onClick={clear} className="ml-3 inline-flex items-center gap-1 text-muted hover:text-ink">
               <X size={14} /> Remove
             </button>
@@ -86,6 +97,7 @@ export function ImagePicker({
         tabIndex={-1}
         onChange={onChange}
       />
+      {showSuggested && <input type="hidden" name={suggested.name} value={suggested.value} />}
       {removable && removed && initialUrl && <input type="hidden" name="remove_image" value="on" />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>

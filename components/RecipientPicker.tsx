@@ -5,13 +5,11 @@ import { Plus, Search, X } from "lucide-react";
 import clsx from "clsx";
 import type { Author } from "@/lib/types";
 import { displayName } from "@/lib/format";
+import { fold } from "@/lib/text";
 import { Avatar } from "./Avatar";
 
 const QUICK_PICKS = 5;
 const MAX_MATCHES = 8;
-
-/** Lowercase without accents, so "jose" finds "José". */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /** Name starts with the query first, then a later word does, then anywhere; -1 for no match. */
 function rank(name: string, q: string) {

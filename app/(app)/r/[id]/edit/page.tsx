@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
 import { asRecs, listFriends, listRecipients, recentRecipientIds } from "@/lib/queries";
-import { REC_SELECT } from "@/lib/types";
+import { REC_DETAIL_SELECT } from "@/lib/types";
 import { RecForm } from "@/components/RecForm";
 
 export const metadata = { title: "Edit recommendation · Tipster" };
@@ -13,7 +13,7 @@ export default async function EditRecPage({ params }: { params: Promise<{ id: st
   const { supabase, user } = await getSession();
   const { data } = await supabase
     .from("recommendations")
-    .select(REC_SELECT)
+    .select(REC_DETAIL_SELECT)
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -32,7 +32,7 @@ export default async function EditRecPage({ params }: { params: Promise<{ id: st
       </Link>
       <h1 className="text-xl font-bold tracking-tight">Edit recommendation</h1>
       <div className="card p-5">
-        <RecForm rec={rec} friends={friends} recentIds={recentIds} initialRecipients={recipients.map((r) => r.id)} />
+        <RecForm rec={rec} friends={friends} recentIds={recentIds} initialRecipients={recipients.map((r) => r.id)} placesEnabled={!!process.env.GOOGLE_PLACES_API_KEY} />
       </div>
     </div>
   );

@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { coverUrl } from "@/lib/books";
+import { isPlaceCategory, isPlaceId } from "@/lib/places";
 import { isCategory } from "@/lib/types";
 import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
@@ -147,15 +149,22 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
   const image = await uploadImage(supabase, user.id, formData.get("image"));
   if (image.error) return { error: image.error };
 
+  // Only an Open Library cover number is accepted, never an image URL from the form.
+  const coverId = str(formData, "cover_id");
+  const cover = category === "book" && /^\d{1,12}$/.test(coverId) ? coverUrl(coverId) : null;
+  const placeId = str(formData, "place_id");
+
   const fields = {
     category,
     title,
     description: description || null,
     link_url: linkUrl || null,
     location_text: location || null,
+    place_id: isPlaceCategory(category) && isPlaceId(placeId) ? placeId : null,
     rating,
-    ...(image.url ? { image_url: image.url } : {}),
-    ...(formData.get("remove_image") === "on" && !image.url ? { image_url: null } : {}),
+    ...(formData.get("remove_image") === "on" ? { image_url: null } : {}),
+    ...(cover ? { image_url: cover } : {}),
+    ...(image.url ? { image_url: image.url } : {}), // their own photo wins
   };
 
   let recId = id;

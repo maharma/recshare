@@ -5,11 +5,15 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import clsx from "clsx";
 import { saveRecommendation } from "@/lib/actions";
+import { bookUrl, coverUrl, isBookUrl, isCoverUrl } from "@/lib/books";
+import { isPlaceCategory } from "@/lib/places";
 import { CATEGORIES, type Author, type Category, type Recommendation } from "@/lib/types";
 import { FormMessage } from "./FormMessage";
 import { ImagePicker } from "./ImagePicker";
+import { PlacePin, placeQuery, type Pin } from "./PlacePin";
 import { RecipientPicker } from "./RecipientPicker";
 import { SubmitButton } from "./SubmitButton";
+import { TitleInput } from "./TitleInput";
 
 const TITLE_HINTS: Record<Category, string> = {
   movie: "e.g. Past Lives",
@@ -26,20 +30,37 @@ export function RecForm({
   friends,
   recentIds = [],
   initialRecipients = [],
+  placesEnabled = false,
 }: {
   rec?: Recommendation;
   friends: Author[];
   /** Friends this person sent recommendations to most recently, newest first. */
   recentIds?: string[];
   initialRecipients?: string[];
+  /** Whether the server can search Google Places. */
+  placesEnabled?: boolean;
 }) {
   const [state, action] = useActionState(saveRecommendation, undefined);
   const [recipients, setRecipients] = useState<Set<string>>(() => new Set(initialRecipients));
   const allSelected = friends.length > 0 && friends.every((f) => recipients.has(f.id));
   const [category, setCategory] = useState<Category>(rec?.category ?? "movie");
+  const [title, setTitle] = useState(rec?.title ?? "");
+  const [link, setLink] = useState(rec?.link_url ?? "");
+  const [location, setLocation] = useState(rec?.location_text ?? "");
+  const [coverId, setCoverId] = useState<number | null>(null);
+  const [pin, setPin] = useState<Pin | null>(rec?.place_id ? { placeId: rec.place_id } : null);
   const [rating, setRating] = useState<number>(rec?.rating ?? 0);
   const [hover, setHover] = useState(0);
-  const showLocation = category === "place" || category === "food" || !!rec?.location_text;
+  const showLocation = isPlaceCategory(category) || !!rec?.location_text;
+
+  function changeCategory(next: Category) {
+    setCategory(next);
+    if (next !== "book") {
+      // What picking a book filled in no longer applies.
+      setCoverId(null);
+      setLink((l) => (isBookUrl(l) ? "" : l));
+    }
+  }
 
   return (
     <form action={action} className="space-y-5">
@@ -61,7 +82,7 @@ export function RecForm({
                 name="category"
                 value={c.value}
                 checked={category === c.value}
-                onChange={() => setCategory(c.value)}
+                onChange={() => changeCategory(c.value)}
                 className="sr-only"
               />
               <span className="mr-1">{c.emoji}</span>
@@ -75,13 +96,14 @@ export function RecForm({
         <label htmlFor="title" className="label">
           Title
         </label>
-        <input
-          id="title"
-          name="title"
-          className="input"
-          required
-          maxLength={120}
-          defaultValue={rec?.title}
+        <TitleInput
+          suggestBooks={category === "book"}
+          value={title}
+          onChange={setTitle}
+          onPickBook={(b) => {
+            setCoverId(b.coverId);
+            setLink((l) => (!l || isBookUrl(l) ? bookUrl(b.key) : l)); // keep a link they typed
+          }}
           placeholder={TITLE_HINTS[category]}
         />
       </div>
@@ -143,7 +165,8 @@ export function RecForm({
           name="link_url"
           className="input"
           inputMode="url"
-          defaultValue={rec?.link_url ?? ""}
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
           placeholder="IMDb, Goodreads, Google Maps, Spotify…"
         />
       </div>
@@ -158,17 +181,44 @@ export function RecForm({
             name="location_text"
             className="input"
             maxLength={200}
-            defaultValue={rec?.location_text ?? ""}
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
             placeholder="Neighbourhood, city"
           />
         </div>
+      )}
+
+      {isPlaceCategory(category) && (
+        <PlacePin
+          title={title}
+          location={location}
+          initialQuery={placeQuery(rec?.title ?? "", rec?.location_text ?? "")}
+          canSearch={placesEnabled}
+          pin={pin}
+          onChange={setPin}
+        />
       )}
 
       <div>
         <span className="label">
           Photo <span className="font-normal text-muted">(optional)</span>
         </span>
-        <ImagePicker name="image" initialUrl={rec?.image_url} removable={!!rec} />
+        <ImagePicker
+          name="image"
+          initialUrl={rec?.image_url}
+          removable={!!rec}
+          suggested={
+            coverId
+              ? {
+                  url: coverUrl(coverId, "M"),
+                  name: "cover_id",
+                  value: String(coverId),
+                  replacesInitial: isCoverUrl(rec?.image_url),
+                  onClear: () => setCoverId(null),
+                }
+              : undefined
+          }
+        />
       </div>
 
       <fieldset>
