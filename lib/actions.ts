@@ -36,6 +36,22 @@ async function uploadImage(supabase: SupabaseClient, userId: string, file: FormD
 }
 
 // ---------------------------------------------------------------------------
+// Feedback
+// ---------------------------------------------------------------------------
+
+const MAX_FEEDBACK_CHARS = 2000;
+
+export async function sendFeedback(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const message = str(formData, "message");
+  if (!message) return { error: "Please write your feedback first." };
+  if (message.length > MAX_FEEDBACK_CHARS) return { error: "Please keep feedback under 2,000 characters." };
+  const { error } = await supabase.from("feedback").insert({ message });
+  if (error) return { error: error.message };
+  return { message: "Thanks! Your feedback has been sent." };
+}
+
+// ---------------------------------------------------------------------------
 // Auth / profile
 // ---------------------------------------------------------------------------
 

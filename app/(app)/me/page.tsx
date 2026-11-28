@@ -6,6 +6,7 @@ import { asRecs, likedIds, recipientsByRec } from "@/lib/queries";
 import { isCategory, REC_SELECT } from "@/lib/types";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
+import { Footer } from "@/components/Footer";
 import { ProfileHeader } from "@/components/ProfileHeader";
 import { RecCard } from "@/components/RecCard";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -83,6 +84,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           ))}
         </ul>
       )}
+
+      <Footer className="pt-8" />
     </div>
   );
 }
