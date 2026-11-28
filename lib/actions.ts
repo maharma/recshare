@@ -335,3 +335,20 @@ export async function removeFriendship(formData: FormData) {
   await supabase.from("friendships").delete().eq("id", str(formData, "id"));
   revalidatePath("/", "layout");
 }
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+/** Marks your unread notifications read: all of them, or only those about one recommendation. */
+export async function markNotificationsRead(recommendationId?: string) {
+  const { supabase, user } = await requireUser();
+  let query = supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .is("read_at", null);
+  if (typeof recommendationId === "string") query = query.eq("recommendation_id", recommendationId);
+  await query;
+  revalidatePath("/", "layout");
+}

@@ -48,6 +48,21 @@ export const REC_SELECT =
 
 export const PAGE_SIZE = 20;
 
+export type AppNotification = {
+  id: string;
+  kind: "friend_request" | "friend_accepted" | "recommendation";
+  read_at: string | null;
+  created_at: string;
+  actor: Author | null;
+  friendship: { id: string; status: "pending" | "accepted" } | null;
+  /** Null when the recommendation is no longer visible to you. */
+  recommendation: { id: string; title: string; category: Category } | null;
+};
+
+/** Select string for notifications (who did it, plus the friendship / recommendation it's about). */
+export const NOTIFICATION_SELECT =
+  "id, kind, read_at, created_at, actor:profiles!notifications_actor_id_fkey(id, display_name, avatar_url), friendship:friendships(id, status), recommendation:recommendations(id, title, category)";
+
 /** Normalise a phone number typed by a user into E.164 ("+15551234567"). */
 export function toE164(countryCode: string, number: string) {
   const cc = countryCode.replace(/[^0-9]/g, "");

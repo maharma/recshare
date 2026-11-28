@@ -7,6 +7,7 @@ Share movies, shows, books, places, food and music with your friends — and see
 - Recommendations are visible only to you and your accepted friends (enforced by Postgres RLS)
 - Categories, 1–5 star ratings, links, locations and photos
 - Likes, a friends feed with category filters, and profile pages
+- In-app notifications (bell + live toast) for friend requests, accepted requests and recommendations sent to you
 
 Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase.
 
@@ -35,7 +36,7 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
 | --- | --- |
 | `app/login` | Email / SMS one-time-code sign-in |
 | `app/welcome` | First-run profile setup (name, photo) |
-| `app/(app)/` | Signed-in app: feed `/`, `/new`, `/r/[id]`, `/r/[id]/edit`, `/friends`, `/me`, `/u/[id]`, `/profile` |
+| `app/(app)/` | Signed-in app: feed `/`, `/new`, `/r/[id]`, `/r/[id]/edit`, `/friends`, `/notifications`, `/me`, `/u/[id]`, `/profile` |
 | `lib/actions.ts` | All server actions (profile, recommendations, likes, friends) |
 | `lib/session.ts` | Per-request signed-in user + profile |
 | `components/` | UI components |

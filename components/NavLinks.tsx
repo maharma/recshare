@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Plus, Users } from "lucide-react";
+import { Bell, House, Plus, Users } from "lucide-react";
 import clsx from "clsx";
 import type { Author } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -21,8 +21,29 @@ function Badge({ n }: { n: number }) {
   );
 }
 
+/** Bell linking to /notifications, with the unread count. */
+export function NotificationBell({ unread, className }: { unread: number; className?: string }) {
+  const isActive = useActive();
+  return (
+    <Link
+      href="/notifications"
+      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      className={clsx(
+        "rounded-lg p-2 transition",
+        isActive("/notifications") ? "text-ink" : "text-muted hover:text-ink",
+        className,
+      )}
+    >
+      <span className="relative block">
+        <Bell size={20} />
+        <Badge n={unread} />
+      </span>
+    </Link>
+  );
+}
+
 /** Top-bar navigation (desktop). */
-export function TopNav({ me, pending }: { me: Author; pending: number }) {
+export function TopNav({ me, pending, unread }: { me: Author; pending: number; unread: number }) {
   const isActive = useActive();
   const link = (href: string) =>
     clsx(
@@ -43,7 +64,8 @@ export function TopNav({ me, pending }: { me: Author; pending: number }) {
       <Link href="/new" className="btn-primary ml-2 py-2">
         <Plus size={16} /> Recommend
       </Link>
-      <Link href="/me" className="ml-2 rounded-full ring-offset-2 ring-offset-bg hover:ring-2 hover:ring-line" aria-label="Your profile">
+      <NotificationBell unread={unread} className="ml-1" />
+      <Link href="/me" className="ml-1 rounded-full ring-offset-2 ring-offset-bg hover:ring-2 hover:ring-line" aria-label="Your profile">
         <Avatar user={me} size="sm" />
       </Link>
     </nav>

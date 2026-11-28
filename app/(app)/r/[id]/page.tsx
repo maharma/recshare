@@ -10,6 +10,7 @@ import { Avatar } from "@/components/Avatar";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LikeButton } from "@/components/LikeButton";
 import { MarkButtons } from "@/components/MarkButtons";
+import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
 import { Stars } from "@/components/Stars";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,7 +25,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
   const [rec] = asRecs([data]);
 
   const mine = rec.user_id === user.id;
-  const [liked, { data: likerRows }, recipients, marks] = await Promise.all([
+  const [liked, { data: likerRows }, recipients, marks, { count: unreadNotes }] = await Promise.all([
     likedIds(supabase, user.id, [rec.id]),
     supabase
       .from("recommendation_likes")
@@ -34,12 +35,20 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       .limit(20),
     mine ? listRecipients(supabase, rec.id) : Promise.resolve([] as Author[]),
     mine ? Promise.resolve(new Map<string, "watch" | "ignore">()) : marksFor(supabase, user.id, [rec.id]),
+    // An unread "sent you a recommendation" notification for this one gets marked read below.
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("recommendation_id", rec.id)
+      .is("read_at", null),
   ]);
   const likers = ((likerRows ?? []) as unknown as { user: Author | null }[]).flatMap((r) => (r.user ? [r.user] : []));
   const cat = categoryMeta(rec.category);
 
   return (
     <div className="space-y-4">
+      <MarkNotificationsRead unread={unreadNotes ?? 0} recommendationId={rec.id} />
       <Link href={mine ? "/me" : "/"} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <ArrowLeft size={14} /> Back
       </Link>
