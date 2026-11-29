@@ -6,6 +6,7 @@ import { asNotifications, notificationHref, NotificationText } from "@/lib/notif
 import { displayName, timeAgo } from "@/lib/format";
 import { NOTIFICATION_SELECT, type AppNotification } from "@/lib/types";
 import { Avatar } from "@/components/Avatar";
+import { EmailToggle } from "@/components/EmailToggle";
 import { EmptyState } from "@/components/EmptyState";
 import { MarkNotificationsRead, NotificationRow } from "@/components/MarkNotificationsRead";
 import { PushToggle } from "@/components/PushToggle";
@@ -40,7 +41,7 @@ function RequestActions({ n }: { n: AppNotification }) {
 
 export default async function NotificationsPage() {
   const { supabase, user } = await getSession();
-  const [{ data, error }, { count }] = await Promise.all([
+  const [{ data, error }, { count }, { data: contacts }] = await Promise.all([
     supabase
       .from("notifications")
       .select(NOTIFICATION_SELECT)
@@ -52,6 +53,7 @@ export default async function NotificationsPage() {
       .select("id", { count: "exact", head: true })
       .eq("user_id", user.id)
       .is("read_at", null),
+    supabase.from("profile_contacts").select("email_notifications").eq("user_id", user.id).maybeSingle(),
   ]);
   const items = asNotifications(data);
 
@@ -60,6 +62,7 @@ export default async function NotificationsPage() {
       <h1 className="text-xl font-bold tracking-tight">Notifications</h1>
       <MarkNotificationsRead unread={count ?? 0} />
       <PushToggle />
+      {user.email && contacts && <EmailToggle on={contacts.email_notifications} email={user.email} />}
 
       {error ? (
         <p className="text-sm text-danger">Couldn&apos;t load notifications: {error.message}</p>

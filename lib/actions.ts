@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { emailNotificationsFrom } from "@/lib/email";
 import { isCategory } from "@/lib/types";
 import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
@@ -22,6 +23,11 @@ async function requireUser() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/login");
   return { supabase, user: data.user };
+}
+
+/** Pushes and emails the notifications this person just caused. Run it in `after()`, so it never delays them. */
+function notifyFrom(userId: string) {
+  return Promise.allSettled([pushNotificationsFrom(userId), emailNotificationsFrom(userId)]);
 }
 
 /** Uploads an optional image from the form to the user's folder; returns its public URL. */
@@ -183,7 +189,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
     return { error: recipErr };
   }
 
-  after(() => pushNotificationsFrom(user.id));
+  after(() => notifyFrom(user.id));
   revalidatePath("/");
   redirect(`/r/${recId}`);
 }
@@ -308,7 +314,7 @@ export async function sendFriendRequest(_prev: FormState, formData: FormData): P
   if (existing && existing.requester_id === target.id) {
     // They already asked us: accept it.
     await supabase.from("friendships").update({ status: "accepted" }).eq("id", existing.id);
-    after(() => pushNotificationsFrom(user.id));
+    after(() => notifyFrom(user.id));
     revalidatePath("/", "layout");
     return { message: `${name} had already sent you a request. You're now friends!` };
   }
@@ -319,7 +325,7 @@ export async function sendFriendRequest(_prev: FormState, formData: FormData): P
     .insert({ requester_id: user.id, addressee_id: target.id });
   if (insErr) return { error: insErr.message };
 
-  after(() => pushNotificationsFrom(user.id));
+  after(() => notifyFrom(user.id));
   revalidatePath("/friends");
   return { message: `Friend request sent to ${name}.` };
 }
@@ -329,7 +335,7 @@ export async function respondFriendRequest(formData: FormData) {
   const id = str(formData, "id");
   if (str(formData, "accept") === "true") {
     await supabase.from("friendships").update({ status: "accepted" }).eq("id", id).eq("addressee_id", user.id);
-    after(() => pushNotificationsFrom(user.id));
+    after(() => notifyFrom(user.id));
   } else {
     await supabase.from("friendships").delete().eq("id", id);
   }
@@ -383,6 +389,18 @@ export async function deletePushSubscription(endpoint: string) {
   const { user } = await requireUser();
   if (typeof endpoint !== "string") return;
   await pushAdmin()?.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", user.id);
+}
+
+/** Turns notification emails on or off for the signed-in user (sending lives in lib/email.ts). */
+export async function setEmailNotifications(on: boolean): Promise<{ error?: string }> {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("profile_contacts")
+    .update({ email_notifications: on === true })
+    .eq("user_id", user.id);
+  if (error) return { error: "Couldn't save that. Please try again." };
+  revalidatePath("/notifications");
+  return {};
 }
 
 export async function sendTestPush(): Promise<{ error?: string }> {

@@ -8,6 +8,7 @@ Share movies, shows, books, places, food, music and events with your friends —
 - Categories, 1–5 star ratings, links, locations and photos
 - Likes, a friends feed with category filters, and profile pages
 - In-app notifications (bell + live toast) for friend requests, accepted requests and recommendations sent to you
+- Emails for the same things, with an opt-out
 
 Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase.
 
@@ -28,6 +29,7 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
    For phone push notifications also set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`
    (`npx web-push generate-vapid-keys`) and the project's secret key as `SUPABASE_SECRET_KEY` (server only).
    Without them everything else works; there's just no push.
+   For notification emails set `RESEND_API_KEY` and `SITE_URL` (plus `SUPABASE_SECRET_KEY`); see `.env.example`.
 5. Run it:
    ```bash
    npm install

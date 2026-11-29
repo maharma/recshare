@@ -1,7 +1,8 @@
 // Server-side Web Push. Uses the Supabase secret key, so import this only from server code (actions, routes).
 import webpush, { WebPushError } from "web-push";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { asNotifications, notificationParts } from "@/lib/notifications";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NOTIFICATION_SELECT, type AppNotification } from "@/lib/types";
 
 /** What the service worker receives and shows (see public/sw.js). */
@@ -21,11 +22,10 @@ const env = (name: string) => process.env[name]?.trim() || undefined;
 
 /** Server Supabase client that bypasses RLS, or null when push isn't (correctly) configured here. */
 export function pushAdmin(): SupabaseClient | null {
-  const url = env("NEXT_PUBLIC_SUPABASE_URL");
-  const secret = env("SUPABASE_SECRET_KEY");
+  const admin = createAdminClient();
   const publicKey = env("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
   const privateKey = env("VAPID_PRIVATE_KEY");
-  if (!url || !secret || !publicKey || !privateKey) return null;
+  if (!admin || !publicKey || !privateKey) return null;
   if (!vapidSet) {
     try {
       webpush.setVapidDetails(env("VAPID_SUBJECT") || "https://www.gotipster.app", publicKey, privateKey);
@@ -35,7 +35,7 @@ export function pushAdmin(): SupabaseClient | null {
     }
     vapidSet = true;
   }
-  return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  return admin;
 }
 
 export function isValidSubscription(sub: unknown): sub is PushSubscriptionInput {
