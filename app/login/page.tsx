@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mail, Smartphone, ArrowLeft, Loader2, Send, Users, Bookmark } from "lucide-react";
+import { Mail, MailCheck, Smartphone, ArrowLeft, Loader2, Send, Users, Bookmark } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { toE164 } from "@/lib/types";
 
@@ -46,10 +46,12 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   useEffect(() => {
     const err = new URLSearchParams(window.location.search).get("error");
-    if (err === "link") setError("That sign-in link has expired or was already used. Request a new code below.");
+    if (err === "link")
+      setError("That link has expired, was already used or was opened in a different browser. Request a new one below.");
     if (err === "oauth") setError("Google sign-in didn't complete. Please try again.");
   }, []);
 
@@ -72,9 +74,11 @@ export default function LoginPage() {
   const fullPhone = toE164(cc, phone);
   const target = method === "email" ? email.trim().toLowerCase() : fullPhone;
 
-  async function sendCode(e?: React.FormEvent) {
+  /** Emails a sign-in link, or texts a code. */
+  async function send(e?: React.FormEvent) {
     e?.preventDefault();
     setError(null);
+    setResent(false);
     if (method === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) return setError("Enter a valid email.");
     if (method === "phone" && fullPhone.length < 8) return setError("Enter a valid mobile number.");
 
@@ -91,23 +95,24 @@ export default function LoginPage() {
     if (error) {
       return setError(
         error.status === 429
-          ? "Too many codes sent recently. Please wait a bit and try again, or use the last code you received."
+          ? method === "email"
+            ? "Too many emails sent recently. Please wait a bit and try again, or use the last email you received."
+            : "Too many codes sent recently. Please wait a bit and try again, or use the last code you received."
           : error.message,
       );
     }
+    setResent(step === "verify");
     setStep("verify");
     setCode("");
   }
 
+  /** Checks a texted code. Email sign-in finishes in app/auth/confirm when the link is opened. */
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     const supabase = createClient();
-    const { error } =
-      method === "email"
-        ? await supabase.auth.verifyOtp({ email: target, token: code.trim(), type: "email" })
-        : await supabase.auth.verifyOtp({ phone: target, token: code.trim(), type: "sms" });
+    const { error } = await supabase.auth.verifyOtp({ phone: target, token: code.trim(), type: "sms" });
     if (error) {
       setBusy(false);
       return setError(error.message);
@@ -143,14 +148,14 @@ export default function LoginPage() {
 
         <div className="card p-6 shadow-sm">
           {step === "enter" ? (
-            <form onSubmit={sendCode} className="space-y-4">
+            <form onSubmit={send} className="space-y-4">
               <button type="button" onClick={signInWithGoogle} className="btn-ghost w-full" disabled={busy}>
                 {googleBusy ? <Loader2 size={16} className="animate-spin" /> : <GoogleLogo />}
                 {googleBusy ? "Opening Google…" : "Continue with Google"}
               </button>
               <div className="flex items-center gap-3 text-xs text-muted">
                 <span className="h-px flex-1 bg-line" />
-                or use a code
+                or
                 <span className="h-px flex-1 bg-line" />
               </div>
 
@@ -229,10 +234,44 @@ export default function LoginPage() {
 
               <button type="submit" className="btn-primary w-full" disabled={busy}>
                 {busy && <Loader2 size={16} className="animate-spin" />}
-                Send me a code
+                {method === "email" ? "Email me a link" : "Send me a code"}
               </button>
               <p className="text-center text-xs text-muted">No password needed. New here? Either option creates your account.</p>
             </form>
+          ) : method === "email" ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("enter");
+                  setError(null);
+                }}
+                className="flex items-center gap-1 text-sm text-muted hover:text-ink"
+              >
+                <ArrowLeft size={14} /> Change email
+              </button>
+              <div className="text-center">
+                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+                  <MailCheck size={24} aria-hidden />
+                </span>
+                <h2 className="text-lg font-bold tracking-tight">Check your email</h2>
+                <p className="mt-1.5 text-sm text-muted">
+                  We sent a confirmation email to <span className="font-medium break-words text-ink">{target}</span>. Just
+                  click the link in it to continue.
+                </p>
+                <p className="mt-3 text-xs text-muted">
+                  Open it on this device, in this browser. Can&apos;t find it? Check your spam folder.
+                </p>
+              </div>
+              {error && <p className="text-center text-sm text-danger">{error}</p>}
+              <p role="status" className="text-center text-sm text-muted empty:hidden">
+                {resent && "Sent again."}
+              </p>
+              <button type="button" onClick={() => send()} className="btn-ghost w-full" disabled={busy}>
+                {busy && <Loader2 size={16} className="animate-spin" />}
+                Resend email
+              </button>
+            </div>
           ) : (
             <form onSubmit={verify} className="space-y-4">
               <button
@@ -240,12 +279,11 @@ export default function LoginPage() {
                 onClick={() => setStep("enter")}
                 className="flex items-center gap-1 text-sm text-muted hover:text-ink"
               >
-                <ArrowLeft size={14} /> Change {method === "email" ? "email" : "number"}
+                <ArrowLeft size={14} /> Change number
               </button>
               <div>
                 <p className="text-sm text-muted">
                   We sent a 6-digit code to <span className="font-medium text-ink">{target}</span>.
-                  {method === "email" && " You can also just tap the link in the email."}
                 </p>
               </div>
               <div>
@@ -268,7 +306,7 @@ export default function LoginPage() {
                 {busy && <Loader2 size={16} className="animate-spin" />}
                 Verify &amp; continue
               </button>
-              <button type="button" onClick={() => sendCode()} className="w-full text-sm text-muted hover:text-ink" disabled={busy}>
+              <button type="button" onClick={() => send()} className="w-full text-sm text-muted hover:text-ink" disabled={busy}>
                 Resend code
               </button>
             </form>

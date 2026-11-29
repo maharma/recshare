@@ -5,6 +5,7 @@ export const CATEGORIES = [
   { value: "place", label: "Place", emoji: "📍" },
   { value: "food", label: "Food", emoji: "🍜" },
   { value: "music", label: "Music", emoji: "🎵" },
+  { value: "event", label: "Event", emoji: "🎫" },
   { value: "other", label: "Other", emoji: "✨" },
 ] as const;
 

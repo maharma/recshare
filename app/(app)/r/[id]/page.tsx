@@ -85,7 +85,8 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
             <div className="space-y-2 text-sm">
               {rec.location_text && (
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${rec.title}, ${rec.location_text}`)}`}
+                  // An event's title isn't somewhere on the map, so look up just the venue.
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rec.category === "event" ? rec.location_text : `${rec.title}, ${rec.location_text}`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-muted hover:text-ink"

@@ -18,6 +18,7 @@ const TITLE_HINTS: Record<Category, string> = {
   place: "e.g. Lodhi Garden at sunset",
   food: "e.g. Butter chicken at Moti Mahal",
   music: "e.g. Blonde by Frank Ocean",
+  event: "e.g. Jaipur Literature Festival",
   other: "What are you recommending?",
 };
 
@@ -39,7 +40,7 @@ export function RecForm({
   const [category, setCategory] = useState<Category>(rec?.category ?? "movie");
   const [rating, setRating] = useState<number>(rec?.rating ?? 0);
   const [hover, setHover] = useState(0);
-  const showLocation = category === "place" || category === "food" || !!rec?.location_text;
+  const showLocation = category === "place" || category === "food" || category === "event" || !!rec?.location_text;
 
   return (
     <form action={action} className="space-y-5">
@@ -159,7 +160,7 @@ export function RecForm({
             className="input"
             maxLength={200}
             defaultValue={rec?.location_text ?? ""}
-            placeholder="Neighbourhood, city"
+            placeholder={category === "event" ? "Venue, city" : "Neighbourhood, city"}
           />
         </div>
       )}

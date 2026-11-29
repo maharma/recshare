@@ -1,8 +1,8 @@
 # Tipster
 
-Share movies, shows, books, places, food and music with your friends — and see what they recommend.
+Share movies, shows, books, places, food, music and events with your friends — and see what they recommend.
 
-- Passwordless sign-in with an email or SMS code (Supabase Auth)
+- Passwordless sign-in with an email link or SMS code (Supabase Auth)
 - Add friends by their email or mobile number; requests must be accepted
 - Recommendations are visible only to you and your accepted friends (enforced by Postgres RLS)
 - Categories, 1–5 star ratings, links, locations and photos
@@ -20,7 +20,8 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
    npx supabase db push
    ```
 3. **Configure auth** in the Supabase dashboard → Authentication:
-   - Enable the Email provider. For 6-digit codes, put `{{ .Token }}` in the Magic Link email template.
+   - Enable the Email provider. The Confirm signup (new people) and Magic Link (returning people) templates must both
+     contain the `{{ .ConfirmationURL }}` link; the sign-in page has no box for an email code.
    - Optional: enable the Phone provider with an SMS provider (Twilio, MessageBird, …) for mobile sign-in.
    - Under URL Configuration, add `http://localhost:3000/auth/confirm` (and your production URL) to the redirect URLs.
 4. **Environment**: copy `.env.example` to `.env.local` and fill in the project URL and anon/publishable key.
@@ -37,7 +38,7 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
 
 | Path | What it is |
 | --- | --- |
-| `app/login` | Email / SMS one-time-code sign-in |
+| `app/login` | Email link / SMS code sign-in |
 | `app/welcome` | First-run profile setup (name, photo) |
 | `app/(app)/` | Signed-in app: feed `/`, `/new`, `/r/[id]`, `/r/[id]/edit`, `/friends`, `/notifications`, `/me`, `/u/[id]`, `/profile` |
 | `lib/actions.ts` | All server actions (profile, recommendations, likes, friends) |
