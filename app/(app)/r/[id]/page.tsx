@@ -9,8 +9,10 @@ import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LikeButton } from "@/components/LikeButton";
+import { LinkPending } from "@/components/LinkPending";
 import { MarkButtons } from "@/components/MarkButtons";
 import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
+import { SendLink } from "@/components/SendLink";
 import { Stars } from "@/components/Stars";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +27,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
   const [rec] = asRecs([data]);
 
   const mine = rec.user_id === user.id;
-  const [liked, { data: likerRows }, recipients, marks, { count: unreadNotes }] = await Promise.all([
+  const [liked, { data: likerRows }, recipients, marks, { count: unreadNotes }, { data: received }] = await Promise.all([
     likedIds(supabase, user.id, [rec.id]),
     supabase
       .from("recommendation_likes")
@@ -42,6 +44,13 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       .eq("user_id", user.id)
       .eq("recommendation_id", rec.id)
       .is("read_at", null),
+    // When it was sent to you (no row for your own).
+    supabase
+      .from("recommendation_recipients")
+      .select("created_at")
+      .eq("recommendation_id", rec.id)
+      .eq("recipient_id", user.id)
+      .maybeSingle(),
   ]);
   const likers = ((likerRows ?? []) as unknown as { user: Author | null }[]).flatMap((r) => (r.user ? [r.user] : []));
   const cat = categoryMeta(rec.category);
@@ -61,7 +70,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
             <div className="min-w-0">
               <p className="truncate font-medium">{mine ? "You" : displayName(rec.author)} recommended</p>
               <p className="text-xs text-muted">
-                {timeAgo(rec.created_at)}
+                {timeAgo(received?.created_at ?? rec.created_at)}
                 {!mine && " · sent to you"}
               </p>
             </div>
@@ -112,15 +121,22 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
               {recipients.length ? (
                 <>
                   <Send size={16} className="mt-0.5 shrink-0" />
-                  <span>Sent to {recipients.map((r) => displayName(r)).join(", ")}</span>
+                  <span>
+                    Sent to {recipients.map((r) => displayName(r)).join(", ")}{" "}
+                    <Link href={`/r/${rec.id}/send`} className="font-medium whitespace-nowrap text-accent">
+                      Send to more
+                      <LinkPending />
+                    </Link>
+                  </span>
                 </>
               ) : (
                 <>
                   <Lock size={16} className="mt-0.5 shrink-0" />
                   <span>
                     Not sent to anyone yet.{" "}
-                    <Link href={`/r/${rec.id}/edit`} className="font-medium text-accent">
+                    <Link href={`/r/${rec.id}/send`} className="font-medium text-accent">
                       Pick friends
+                      <LinkPending />
                     </Link>
                   </span>
                 </>
@@ -131,6 +147,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
           <div className="flex items-center gap-2 border-t border-line pt-3">
             <LikeButton id={rec.id} liked={liked.has(rec.id)} count={rec.likes?.[0]?.count ?? 0} />
             {!mine && <MarkButtons id={rec.id} mark={marks.get(rec.id) ?? null} />}
+            {!mine && <SendLink id={rec.id} title={rec.title} />}
             {likers.length > 0 && (
               <p className="min-w-0 truncate text-sm text-muted">
                 Liked by {likers.map((l) => (l.id === user.id ? "you" : displayName(l))).slice(0, 3).join(", ")}

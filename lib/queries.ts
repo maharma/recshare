@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Author, Recommendation } from "@/lib/types";
+import { REC_SELECT, type Author, type Recommendation } from "@/lib/types";
 
 /** IDs (of the given recommendations) that the user has liked. */
 export async function likedIds(supabase: SupabaseClient, userId: string, recIds: string[]) {
@@ -82,6 +82,40 @@ export async function recipientsByRec(supabase: SupabaseClient, recIds: string[]
 
 export function asRecs(data: unknown) {
   return (data ?? []) as Recommendation[];
+}
+
+/**
+ * Select string for `recommendation_recipients`, to list recommendations by when they were sent to you (read the rows
+ * with `asReceived`). Filter on `recipient_id`: authors can also see the rows of their own recommendations.
+ */
+export const receivedSelect = (...extra: string[]) =>
+  `created_at, rec:recommendations!inner(${[REC_SELECT, ...extra].join(", ")})`;
+
+export function asReceived(data: unknown): Recommendation[] {
+  return ((data ?? []) as { created_at: string; rec: Recommendation | null }[]).flatMap((r) =>
+    r.rec ? [{ ...r.rec, sent_at: r.created_at }] : [],
+  );
+}
+
+/**
+ * The user's own recommendation of the same thing as one they received, if there is one. Same thing = the details that
+ * forwarding copies (see `sendToMore`), so sending a received recommendation again reuses the version made before.
+ */
+export async function ownVersionOf(
+  supabase: SupabaseClient,
+  userId: string,
+  rec: Pick<Recommendation, "category" | "title" | "link_url" | "location_text">,
+) {
+  const { data, error } = await supabase
+    .from("recommendations")
+    .select(REC_SELECT)
+    .eq("user_id", userId)
+    .eq("category", rec.category)
+    .eq("title", rec.title)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  const own = asRecs(data).find((r) => r.link_url === rec.link_url && r.location_text === rec.location_text);
+  return { own: own ?? null, error };
 }
 
 /** The user's watch / ignore marks on the given recommendations, keyed by recommendation id. */

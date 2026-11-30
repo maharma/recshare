@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { ExternalLink, Lock, MapPin, Send } from "lucide-react";
+import { ExternalLink, Lock, MapPin, Send, UserPlus } from "lucide-react";
 import type { Author, Recommendation } from "@/lib/types";
 import { categoryMeta } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
+import { LinkPending } from "./LinkPending";
 import { MarkButtons, type Mark } from "./MarkButtons";
+import { SendLink } from "./SendLink";
 import { Stars } from "./Stars";
 
 export function RecCard({
@@ -18,12 +20,13 @@ export function RecCard({
   rec: Recommendation;
   liked: boolean;
   showAuthor?: boolean;
-  /** For the author's own list: who the recommendation was sent to. */
+  /** For the author's own list: who the recommendation was sent to, with a link to send it to more friends. */
   sentTo?: Author[];
   /** For recommendations sent to you: shows watch-list / ignore buttons. Omit to hide them. */
   mark?: Mark;
 }) {
   const cat = categoryMeta(rec.category);
+  const when = rec.sent_at ?? rec.created_at;
   return (
     <article className="card overflow-hidden">
       {showAuthor && (
@@ -32,7 +35,7 @@ export function RecCard({
             <Avatar user={rec.author} size="sm" />
             <span className="truncate text-sm font-medium">{displayName(rec.author)}</span>
           </Link>
-          <span className="ml-auto shrink-0 text-xs text-muted">{timeAgo(rec.created_at)}</span>
+          <span className="ml-auto shrink-0 text-xs text-muted">{timeAgo(when)}</span>
         </header>
       )}
 
@@ -41,7 +44,7 @@ export function RecCard({
           <div className="min-w-0 flex-1">
             <p className="mb-1 text-xs font-medium text-muted">
               {cat.emoji} {cat.label}
-              {!showAuthor && <span> · {timeAgo(rec.created_at)}</span>}
+              {!showAuthor && <span> · {timeAgo(when)}</span>}
             </p>
             <h2 className="text-base leading-snug font-semibold">{rec.title}</h2>
             {rec.rating ? (
@@ -58,7 +61,7 @@ export function RecCard({
       </Link>
 
       {sentTo && (
-        <p className="flex items-center gap-1.5 px-4 pt-1 text-xs text-muted">
+        <div className="flex items-center gap-1.5 px-4 pt-1 text-xs text-muted">
           {sentTo.length ? (
             <>
               <Send size={13} className="shrink-0" />
@@ -70,28 +73,42 @@ export function RecCard({
               <span>Not sent to anyone yet</span>
             </>
           )}
-        </p>
+          <Link
+            href={`/r/${rec.id}/send`}
+            aria-label={`Send “${rec.title}” to ${sentTo.length ? "more friends" : "friends"}`}
+            className="-my-1 ml-auto inline-flex shrink-0 items-center gap-1 py-1 pl-2 text-sm font-medium text-accent"
+          >
+            <UserPlus size={14} /> {sentTo.length ? "Send to more" : "Send"}
+            <LinkPending />
+          </Link>
+        </div>
       )}
 
-      <footer className="flex items-center gap-3 px-2 pb-2 text-xs text-muted">
+      <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-2 text-xs text-muted">
         <LikeButton id={rec.id} liked={liked} count={rec.likes?.[0]?.count ?? 0} />
         {mark !== undefined && <MarkButtons id={rec.id} mark={mark} />}
-        {rec.location_text && (
-          <span className="flex min-w-0 items-center gap-1">
-            <MapPin size={13} className="shrink-0" />
-            <span className="truncate">{rec.location_text}</span>
-          </span>
-        )}
-        {rec.link_url && (
-          <a
-            href={rec.link_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-w-0 items-center gap-1 hover:text-ink"
-          >
-            <ExternalLink size={13} className="shrink-0" />
-            <span className="truncate">{hostOf(rec.link_url)}</span>
-          </a>
+        {!sentTo && mark !== "ignore" && <SendLink id={rec.id} title={rec.title} />}
+        {(rec.location_text || rec.link_url) && (
+          // Beside the buttons if there's room to read it, else on its own line.
+          <div className="flex min-w-0 flex-1 basis-44 items-center gap-3 pb-1 pl-2 sm:pb-0 sm:pl-0">
+            {rec.location_text && (
+              <span className="flex min-w-0 items-center gap-1">
+                <MapPin size={13} className="shrink-0" />
+                <span className="truncate">{rec.location_text}</span>
+              </span>
+            )}
+            {rec.link_url && (
+              <a
+                href={rec.link_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-w-0 items-center gap-1 hover:text-ink"
+              >
+                <ExternalLink size={13} className="shrink-0" />
+                <span className="truncate">{hostOf(rec.link_url)}</span>
+              </a>
+            )}
+          </div>
         )}
       </footer>
     </article>

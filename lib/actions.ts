@@ -6,6 +6,7 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { emailNotificationsFrom } from "@/lib/email";
+import { ownVersionOf } from "@/lib/queries";
 import { isCategory } from "@/lib/types";
 import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
@@ -145,9 +146,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5))
     return { error: "Rating must be 1–5." };
 
-  const recipients = [
-    ...new Set(formData.getAll("recipients").filter((v): v is string => typeof v === "string" && !!v)),
-  ];
+  const recipients = pickedRecipients(formData);
   if (!recipients.length) return { error: "Pick at least one friend to send it to." };
 
   const image = await uploadImage(supabase, user.id, formData.get("image"));
@@ -194,7 +193,76 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
   redirect(`/r/${recId}`);
 }
 
-/** Makes the recipient list of a recommendation exactly `recipients`. RLS only allows current friends. */
+/**
+ * Sends a recommendation to more friends. Only adds people: nobody it went to before is removed or notified again.
+ *
+ * One you received goes out as your own recommendation of the same thing. The original stays as its author left it:
+ * they chose who sees it, so their note, rating and photo are not copied.
+ */
+export async function sendToMore(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, user } = await requireUser();
+  const recipients = pickedRecipients(formData);
+  if (!recipients.length) return { error: "Pick at least one friend to send it to." };
+
+  const note = str(formData, "description");
+  if (note.length > 2000) return { error: "Description is too long." };
+
+  // Yours, or one a friend sent you (RLS).
+  const { data: rec } = await supabase
+    .from("recommendations")
+    .select("id, user_id, category, title, link_url, location_text")
+    .eq("id", str(formData, "id"))
+    .maybeSingle();
+  if (!rec) return { error: "That recommendation isn't there anymore." };
+
+  let ownId: string | undefined = rec.id;
+  let created = false;
+  if (rec.user_id !== user.id) {
+    const { own, error: ownErr } = await ownVersionOf(supabase, user.id, rec);
+    if (ownErr) return { error: ownErr.message };
+    ownId = own?.id;
+    if (!ownId) {
+      const { category, title, link_url, location_text } = rec;
+      const { data, error } = await supabase
+        .from("recommendations")
+        .insert({ category, title, link_url, location_text, description: note || null, user_id: user.id })
+        .select("id")
+        .single();
+      if (error) return { error: error.message };
+      ownId = data.id as string;
+      created = true;
+    }
+  }
+
+  const error = await addRecipients(supabase, ownId!, recipients);
+  if (error) {
+    // Don't leave a brand-new recommendation behind that nobody was sent.
+    if (created) await supabase.from("recommendations").delete().eq("id", ownId!).eq("user_id", user.id);
+    return { error };
+  }
+
+  after(() => notifyFrom(user.id));
+  revalidatePath("/");
+  redirect(`/r/${ownId}`);
+}
+
+/** The friends chosen in the recipient picker, without repeats. */
+function pickedRecipients(formData: FormData) {
+  return [...new Set(formData.getAll("recipients").filter((v): v is string => typeof v === "string" && !!v))];
+}
+
+/** Adds recipients, skipping anyone who already has it. RLS only allows current friends. Returns an error message. */
+async function addRecipients(supabase: SupabaseClient, recId: string, recipients: string[]) {
+  if (!recipients.length) return null;
+  const { error } = await supabase.from("recommendation_recipients").upsert(
+    recipients.map((recipient_id) => ({ recommendation_id: recId, recipient_id })),
+    { onConflict: "recommendation_id,recipient_id", ignoreDuplicates: true },
+  );
+  if (!error) return null;
+  return error.code === "42501" ? "You can only send recommendations to your friends." : error.message;
+}
+
+/** Makes the recipient list of a recommendation exactly `recipients`. */
 async function setRecipients(supabase: SupabaseClient, recId: string, recipients: string[]) {
   const { data: current, error: readErr } = await supabase
     .from("recommendation_recipients")
@@ -202,15 +270,14 @@ async function setRecipients(supabase: SupabaseClient, recId: string, recipients
     .eq("recommendation_id", recId);
   if (readErr) return readErr.message;
   const have = new Set((current ?? []).map((r) => r.recipient_id as string));
-  const toAdd = recipients.filter((r) => !have.has(r));
   const toRemove = [...have].filter((r) => !recipients.includes(r));
 
-  if (toAdd.length) {
-    const { error } = await supabase
-      .from("recommendation_recipients")
-      .insert(toAdd.map((recipient_id) => ({ recommendation_id: recId, recipient_id })));
-    if (error) return error.code === "42501" ? "You can only send recommendations to your friends." : error.message;
-  }
+  const addErr = await addRecipients(
+    supabase,
+    recId,
+    recipients.filter((r) => !have.has(r)),
+  );
+  if (addErr) return addErr;
   if (toRemove.length) {
     const { error } = await supabase
       .from("recommendation_recipients")

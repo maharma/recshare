@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Check, UserMinus, X } from "lucide-react";
 import { removeFriendship, respondFriendRequest } from "@/lib/actions";
 import { getSession } from "@/lib/session";
-import { asRecs, likedIds } from "@/lib/queries";
-import { isCategory, REC_SELECT, type Profile } from "@/lib/types";
+import { asReceived, likedIds, receivedSelect } from "@/lib/queries";
+import { isCategory, type Profile } from "@/lib/types";
 import { displayName } from "@/lib/format";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -42,21 +42,22 @@ export default async function UserPage({
   const isFriend = friendship?.status === "accepted";
   const theyAsked = friendship?.status === "pending" && friendship.requester_id === id;
 
-  let recs = asRecs([]);
+  let recs = asReceived([]);
   let recCount = 0;
   if (isFriend) {
     let query = supabase
-      .from("recommendations")
-      .select(REC_SELECT)
-      .eq("user_id", id)
+      .from("recommendation_recipients")
+      .select(receivedSelect())
+      .eq("recipient_id", user.id)
+      .eq("rec.user_id", id)
       .order("created_at", { ascending: false })
       .limit(200);
-    if (category) query = query.eq("category", category);
+    if (category) query = query.eq("rec.category", category);
     const [{ data }, { count }] = await Promise.all([
       query,
       supabase.from("recommendations").select("id", { count: "exact", head: true }).eq("user_id", id),
     ]);
-    recs = asRecs(data);
+    recs = asReceived(data);
     recCount = count ?? 0;
   }
   const liked = await likedIds(supabase, user.id, recs.map((r) => r.id));

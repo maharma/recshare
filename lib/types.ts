@@ -39,6 +39,8 @@ export type Recommendation = {
   location_text: string | null;
   rating: number | null;
   created_at: string;
+  /** When it was sent to you, which can be long after it was made. Only set on recommendations you received. */
+  sent_at?: string;
   author: Author | null;
   likes: { count: number }[];
 };

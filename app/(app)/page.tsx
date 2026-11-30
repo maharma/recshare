@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { getSession } from "@/lib/session";
-import { asRecs, likedIds, marksFor } from "@/lib/queries";
-import { isCategory, PAGE_SIZE, REC_SELECT, type Category } from "@/lib/types";
+import { asReceived, likedIds, marksFor, receivedSelect } from "@/lib/queries";
+import { isCategory, PAGE_SIZE, type Category } from "@/lib/types";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
 import { FeedSkeleton } from "@/components/FeedSkeleton";
@@ -65,27 +65,25 @@ export default async function FeedPage({
 async function FeedList({ category, watchView, page }: FeedParams) {
   const { supabase, user } = await getSession();
 
-  // RLS limits this to your own recommendations and those friends sent to you; the feed shows only the latter.
-  // Your own live on your profile (/me). Embedded marks are RLS-limited to your own.
+  // What friends sent you, newest first by when it was sent: a friend can send you something they recommended to
+  // others long ago. RLS hides recommendations from former friends. Your own live on your profile (/me).
+  // Embedded marks are RLS-limited to your own.
   // Watch-list view: only recs you marked "watch". Normal view: everything except recs you ignored.
+  const received = supabase.from("recommendation_recipients");
   let query = watchView
-    ? supabase
-        .from("recommendations")
-        .select(`${REC_SELECT}, wl:recommendation_marks!inner(kind)`)
-        .eq("wl.kind", "watch")
-    : supabase
-        .from("recommendations")
-        .select(`${REC_SELECT}, ignored:recommendation_marks(kind)`)
-        .eq("ignored.kind", "ignore")
-        .is("ignored", null);
+    ? received.select(receivedSelect("wl:recommendation_marks!inner(kind)")).eq("rec.wl.kind", "watch")
+    : received
+        .select(receivedSelect("ignored:recommendation_marks(kind)"))
+        .eq("rec.ignored.kind", "ignore")
+        .is("rec.ignored", null);
   query = query
-    .neq("user_id", user.id)
+    .eq("recipient_id", user.id)
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE); // one extra row tells us if there's another page
-  if (category) query = query.eq("category", category);
+  if (category) query = query.eq("rec.category", category);
   const { data, error } = await query;
 
-  const rows = asRecs(data);
+  const rows = asReceived(data);
   const hasMore = rows.length > PAGE_SIZE;
   const recs = rows.slice(0, PAGE_SIZE);
   const recIds = recs.map((r) => r.id);
