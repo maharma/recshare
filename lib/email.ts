@@ -153,7 +153,7 @@ export function notificationEmail(n: EmailNotification, siteUrl: string, unsubsc
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#faf8f5;">
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;">
-<tr><td align="center" style="padding:32px 32px 8px;"><span style="font-size:26px;font-weight:800;color:#1c1917;letter-spacing:-0.5px;">Tipster</span></td></tr>
+<tr><td align="center" style="padding:32px 32px 8px;"><img src="${siteUrl}/icons/192.png" width="48" height="48" alt="" style="border:0;border-radius:11px;background-color:#e8590c;"><br><span style="font-size:26px;line-height:38px;font-weight:800;color:#1c1917;letter-spacing:-0.5px;">Tipster</span></td></tr>
 <tr><td align="center" style="padding:16px 32px 0;"><h1 style="margin:0;font-size:20px;line-height:28px;font-weight:700;color:#1c1917;word-break:break-word;">${escapeHtml(c.heading)}</h1></td></tr>${
     c.card
       ? `
