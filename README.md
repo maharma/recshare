@@ -9,6 +9,7 @@ Share movies, shows, books, places, food, music and events with your friends —
 - Likes, a friends feed with category filters, and profile pages
 - In-app notifications (bell + live toast) for friend requests, accepted requests and recommendations sent to you
 - Emails for the same things, with an opt-out
+- A reminder email, once, when a friend request has waited 3 days for an answer
 
 Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase.
 
@@ -30,6 +31,7 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
    (`npx web-push generate-vapid-keys`) and the project's secret key as `SUPABASE_SECRET_KEY` (server only).
    Without them everything else works; there's just no push.
    For notification emails set `RESEND_API_KEY` and `SITE_URL` (plus `SUPABASE_SECRET_KEY`); see `.env.example`.
+   For friend request reminders also set `CRON_SECRET` on Vercel, which runs them daily (`vercel.json`).
 5. Run it:
    ```bash
    npm install
@@ -44,6 +46,7 @@ Built with Next.js 15 (App Router, server actions), Tailwind CSS v4 and Supabase
 | `app/welcome` | First-run profile setup (name, photo) |
 | `app/(app)/` | Signed-in app: feed `/`, `/new`, `/r/[id]`, `/r/[id]/edit`, `/friends`, `/notifications`, `/me`, `/u/[id]`, `/profile` |
 | `lib/actions.ts` | All server actions (profile, recommendations, likes, friends) |
+| `app/api/cron/` | Scheduled jobs, called by Vercel Cron |
 | `lib/session.ts` | Per-request signed-in user + profile |
 | `components/` | UI components |
 | `supabase/migrations/` | Tables, RLS policies, storage bucket, `find_user` lookup |

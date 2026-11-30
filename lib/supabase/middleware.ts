@@ -1,8 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// /email: unsubscribe links work without signing in.
-const PUBLIC_PATHS = ["/login", "/auth", "/email"];
+// /email: unsubscribe links work without signing in. /api/cron: scheduled jobs, which check a secret instead.
+const PUBLIC_PATHS = ["/login", "/auth", "/email", "/api/cron"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

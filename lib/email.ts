@@ -28,7 +28,12 @@ const MAX_AGE_MS = 10 * 60_000;
 
 const MAX_QUOTE_CHARS = 240;
 
+/** Most names listed in one friend request reminder. */
+const MAX_REMINDER_NAMES = 5;
+
 const env = (name: string) => process.env[name]?.trim() || undefined;
+
+const dailyLimit = () => Number(env("EMAIL_DAILY_LIMIT")) || DEFAULT_DAILY_LIMIT;
 
 export type EmailNotification = {
   user_id: string;
@@ -124,10 +129,44 @@ function contentFor(n: EmailNotification): Content | null {
   }
 }
 
+/** A reminder about friend requests still waiting for an answer, oldest first (a name is null if it isn't set). */
+function reminderContent(requesterNames: (string | null)[]): Content {
+  const names = requesterNames.map((display_name) => nameText(displayName({ display_name })));
+  const path = "/friends"; // lists every waiting request, however old
+  if (names.length === 1) {
+    return {
+      subject: `Reminder: ${names[0]} wants to be friends on Tipster`,
+      heading: `${names[0]} is waiting for your answer`,
+      button: { label: "See request", path },
+      reason: "You got this because you have a friend request waiting on Tipster. We only send one reminder about it.",
+    };
+  }
+  const shown = names.slice(0, MAX_REMINDER_NAMES);
+  if (names.length > shown.length) shown.push(`and ${names.length - shown.length} more`);
+  return {
+    subject: `Reminder: ${names.length} friend requests on Tipster`,
+    heading: `${names.length} people are waiting for your answer`,
+    card: {
+      html: shown
+        .map(
+          (line) =>
+            `<p style="margin:0;font-size:15px;line-height:24px;color:#1c1917;word-break:break-word;">${escapeHtml(line)}</p>`,
+        )
+        .join("\n"),
+      text: shown.join("\n"),
+    },
+    button: { label: "See requests", path },
+    reason: "You got this because you have friend requests waiting on Tipster. We only send one reminder about each.",
+  };
+}
+
 /** The email about a notification (without who it's from and to), or null if it no longer applies. */
 export function notificationEmail(n: EmailNotification, siteUrl: string, unsubscribeToken: string) {
   const c = contentFor(n);
-  if (!c) return null;
+  return c && renderEmail(c, siteUrl, unsubscribeToken);
+}
+
+function renderEmail(c: Content, siteUrl: string, unsubscribeToken: string) {
   const url = siteUrl + c.button.path;
   const unsubscribeUrl = `${siteUrl}/email/unsubscribe?token=${unsubscribeToken}`;
 
@@ -247,7 +286,7 @@ export async function emailNotificationsFrom(actorId: string) {
   const left = Math.max(
     0,
     Math.min(
-      (Number(env("EMAIL_DAILY_LIMIT")) || DEFAULT_DAILY_LIMIT) - (all.count ?? 0),
+      dailyLimit() - (all.count ?? 0),
       SENDER_DAILY_LIMIT - (mine.count ?? 0),
       MAX_BATCH,
     ),
@@ -288,17 +327,87 @@ export async function emailNotificationsFrom(actorId: string) {
     .insert(emails.map(({ n }) => ({ actor_id: actorId, user_id: n.user_id, kind: n.kind })));
   if (logError) return console.error("email log failed", logError.message);
 
+  await sendBatch(
+    apiKey,
+    emails.map((e) => e.message),
+  );
+}
+
+type Message = { from: string; to: string[] } & ReturnType<typeof renderEmail>;
+
+/**
+ * Sends up to MAX_BATCH emails. "refused": Resend turned them all away for a reason that isn't about these emails (out
+ * of quota, bad key), so none went out and they can be tried again. "failed": something else, so some may have gone out.
+ */
+async function sendBatch(apiKey: string, messages: Message[]): Promise<"sent" | "refused" | "failed"> {
   try {
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(emails.map((e) => e.message)),
+      body: JSON.stringify(messages),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) console.error("email send failed", res.status, (await res.text()).slice(0, 300));
+    if (res.ok) return "sent";
+    console.error("email send failed", res.status, (await res.text()).slice(0, 300));
+    return [401, 403, 429].includes(res.status) ? "refused" : "failed";
   } catch (e) {
     console.error("email send failed", e instanceof Error ? e.message : e);
+    return "failed";
   }
+}
+
+type Reminder = {
+  sent_email_id: number;
+  email: string;
+  unsubscribe_token: string;
+  requester_names: (string | null)[];
+};
+
+/**
+ * Emails people about friend requests that have waited a few days, once per request. The database decides who, within
+ * the limits (claim_friend_reminders). Safe to run again: reminders already claimed aren't sent twice, and any that
+ * were missed go out next time. Like the emails above, it does nothing unless RESEND_API_KEY and SITE_URL are set.
+ */
+export async function sendFriendReminders(): Promise<{ sent: number } | { error: string }> {
+  const apiKey = env("RESEND_API_KEY");
+  const siteUrl = env("SITE_URL")?.replace(/\/+$/, "");
+  const admin = createAdminClient();
+  if (!apiKey || !siteUrl || !admin) return { sent: 0 };
+
+  const { data, error } = await admin.rpc("claim_friend_reminders", {
+    // Reminders get half of this, so never more than fit in one batch.
+    daily_limit: Math.min(dailyLimit(), MAX_BATCH * 2),
+  });
+  if (error) {
+    console.error("reminder claim failed", error.message);
+    return { error: "claim failed" };
+  }
+  const reminders = (data ?? []) as Reminder[];
+  if (!reminders.length) return { sent: 0 };
+
+  const outcome = await sendBatch(
+    apiKey,
+    // One email per person, so nobody sees who else it was sent to.
+    reminders.map((r) => ({
+      from: FROM,
+      to: [r.email],
+      ...renderEmail(reminderContent(r.requester_names), siteUrl, r.unsubscribe_token),
+    })),
+  );
+  if (outcome === "sent") return { sent: reminders.length };
+
+  if (outcome === "refused") {
+    // Nothing went out: take the claims back so the next run tries again.
+    const { error: releaseError } = await admin
+      .from("sent_emails")
+      .delete()
+      .in(
+        "id",
+        reminders.map((r) => r.sent_email_id),
+      );
+    if (releaseError) console.error("reminder release failed", releaseError.message);
+  }
+  return { error: `send ${outcome}` };
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
