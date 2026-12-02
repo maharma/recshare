@@ -5,7 +5,8 @@
 //   so the app shell loads fast on repeat visits (not on localhost, where dev assets aren't hashed).
 // - Push notifications from the server are shown, and tapping one opens the page it's about.
 
-const VERSION = "v1";
+// v2: drops the old heart icons cached under /icons/ (see ICON_VERSION in lib/appIcon.tsx).
+const VERSION = "v2";
 const STATIC_CACHE = `recshare-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
@@ -60,7 +61,7 @@ self.addEventListener("push", (event) => {
     // Always show something: browsers (Safari especially) revoke push for sites that push silently.
     self.registration.showNotification(data.title || "Tipster", {
       body: data.body || "You have a new notification",
-      icon: "/icons/192.png",
+      icon: "/icons/192.png?v=2", // keep ?v= equal to ICON_VERSION in lib/appIcon.tsx
       tag: data.tag,
       data: { url: data.url || "/notifications" },
     }),

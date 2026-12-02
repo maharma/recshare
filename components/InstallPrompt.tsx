@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, EllipsisVertical, Share, SquarePlus } from "lucide-react";
+import { iconSrc } from "@/lib/appIcon";
 import { isAndroid, isInAppBrowser, isInstalled, isIOS } from "@/lib/device";
 
 /** After "Not now", don't ask again on this device for this long. */
@@ -140,7 +141,7 @@ export function InstallPrompt() {
     >
       <div className="space-y-5 px-6 pt-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-4">
-          <img src="/icons/192.png" alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-2xl" />
+          <img src={iconSrc("192.png")} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-2xl" />
           <div>
             <h2 id="install-title" className="text-lg leading-snug font-bold tracking-tight text-balance">
               Add Tipster to your home screen

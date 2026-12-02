@@ -1,4 +1,16 @@
 /**
+ * Bump whenever the artwork below changes. Icons are served with a one-year immutable cache (and
+ * the service worker keeps them forever), so only a new URL makes devices fetch the new picture.
+ * Also bump the matching numbers in app/apple-icon.tsx and public/sw.js.
+ */
+export const ICON_VERSION = 2;
+
+/** URL of a PWA icon from app/icons/[file]/route.tsx, versioned so caches pick up new artwork. */
+export function iconSrc(file: "192.png" | "512.png" | "maskable-512.png") {
+  return `/icons/${file}?v=${ICON_VERSION}`;
+}
+
+/**
  * The Tipster app icon, drawn for next/og's ImageResponse: an orange tile with a white
  * speech bubble holding an orange star ("a tip from a friend").
  * `inset` shrinks the artwork for maskable icons, whose edges the OS may crop.
