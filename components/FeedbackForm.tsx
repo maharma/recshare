@@ -24,6 +24,11 @@ export function FeedbackForm() {
           autoFocus
         />
       </div>
+      {/* Honeypot: hidden from people, but bots fill in every field. sendFeedback drops anything with it set. */}
+      <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label htmlFor="website">Website</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
       <FormMessage state={state} />
       <SubmitButton className="w-full" pendingText="Sending…">
         Send feedback

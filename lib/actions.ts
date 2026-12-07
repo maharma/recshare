@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { emailNotificationsFrom } from "@/lib/email";
 import { ownVersionOf } from "@/lib/queries";
 import { RETURN_COOKIE, returnPathFromCookie } from "@/lib/returnTo";
@@ -52,14 +53,23 @@ async function uploadImage(supabase: SupabaseClient, userId: string, file: FormD
 
 const MAX_FEEDBACK_CHARS = 2000;
 
+/** Signed in, the feedback records who sent it. Signed out, it's anonymous. */
 export async function sendFeedback(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { supabase } = await requireUser();
   const message = str(formData, "message");
   if (!message) return { error: "Please write your feedback first." };
   if (message.length > MAX_FEEDBACK_CHARS) return { error: "Please keep feedback under 2,000 characters." };
-  const { error } = await supabase.from("feedback").insert({ message });
+  const sent: FormState = { message: "Thanks! Your feedback has been sent." };
+  // A field people can't see (FeedbackForm), so only bots fill it in. Act as if it worked so they move on.
+  if (str(formData, "website")) return sent;
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  // Visitors can't write to the table themselves, so the server sends theirs with the secret key.
+  const db = data.user ? supabase : createAdminClient();
+  if (!db) return { error: "Feedback can't be sent right now. Please try again later." };
+  const { error } = await db.from("feedback").insert({ message });
   if (error) return { error: error.message };
-  return { message: "Thanks! Your feedback has been sent." };
+  return sent;
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { CAPTURE_INSTALL_EVENT } from "@/lib/device";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -12,7 +13,7 @@ const description =
 
 export const metadata: Metadata = {
   // Makes share-preview URLs absolute (opengraph-image.tsx files). SITE_URL lets the dev site preview its own pages.
-  metadataBase: new URL(process.env.SITE_URL?.trim() || "https://www.gotipster.app"),
+  metadataBase: new URL(SITE_URL),
   title: "Tipster: tips from the people closest to you",
   description,
   openGraph: {

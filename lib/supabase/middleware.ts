@@ -2,8 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeReturnPath } from "@/lib/returnTo";
 
-// /email: unsubscribe links work without signing in. /api/cron: scheduled jobs, which check a secret instead.
-const PUBLIC_PATHS = ["/login", "/auth", "/email", "/api/cron"];
+// /email: unsubscribe links work without signing in. /feedback: anyone can send it, anonymously if signed out.
+// /api/cron: scheduled jobs, which check a secret instead.
+const PUBLIC_PATHS = ["/login", "/auth", "/email", "/feedback", "/api/cron"];
 // A recommendation's page and link-preview image: the page shows public ones to anyone and asks to sign in otherwise.
 const PUBLIC_REC = /^\/r\/[0-9a-f-]{36}(\/opengraph-image[^/]*)?\/?$/i;
 
@@ -32,6 +33,14 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  // The home page lives at "/" only (it's for people who aren't signed in; signed-in people get their feed there).
+  if (path === "/landing") return NextResponse.redirect(new URL("/", request.url));
+  if (!user && path === "/") {
+    const home = NextResponse.rewrite(new URL("/landing", request.url));
+    response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
+    return home;
+  }
+
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/")) || PUBLIC_REC.test(path);
 
   if (!user && !isPublic) {

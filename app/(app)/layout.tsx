@@ -16,13 +16,16 @@ function Logo() {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getOptionalSession();
-  // Signed out: the middleware only lets visitors this far for a shared recommendation's page.
+  // Signed out: the middleware only lets visitors this far for a shared recommendation's page or the feedback page.
   if (!session) {
     return (
       <>
         <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
-            <Logo />
+            {/* Visitors who opened a shared link can find out what Tipster is. */}
+            <Link href="/">
+              <Logo />
+            </Link>
             <SignInLink className="btn-primary py-2" />
           </div>
         </header>
