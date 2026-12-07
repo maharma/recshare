@@ -10,12 +10,12 @@ import {
   Link2,
   Lock,
   MapPin,
-  MessageSquare,
   Plus,
   Send,
   Smartphone,
 } from "lucide-react";
-import { AppIcon, iconSrc } from "@/lib/appIcon";
+import { iconSrc } from "@/lib/appIcon";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { CATEGORIES } from "@/lib/types";
 import { SITE_URL } from "@/lib/site";
 import { Stars } from "@/components/Stars";
@@ -191,15 +191,7 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
 
-      <header className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-          <AppIcon size={32} />
-          Tipster
-        </Link>
-        <Link href="/login" className="btn-ghost py-2">
-          Sign in
-        </Link>
-      </header>
+      <SiteHeader />
 
       <main>
         {/* Hero */}
@@ -340,23 +332,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-3 px-4 py-8 text-sm text-muted sm:flex-row sm:justify-between">
-          <span className="flex items-center gap-2 font-semibold text-ink">
-            <AppIcon size={22} />
-            Tipster
-          </span>
-          <p>© {new Date().getFullYear()} M3Power Technology. All rights reserved.</p>
-          <nav aria-label="Footer" className="flex items-center gap-5 font-medium text-ink">
-            <Link href="/feedback" className="flex items-center gap-1.5 hover:underline">
-              <MessageSquare size={15} aria-hidden /> Send feedback
-            </Link>
-            <Link href="/login" className="hover:underline">
-              Sign in
-            </Link>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
