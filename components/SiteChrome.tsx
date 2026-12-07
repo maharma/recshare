@@ -2,7 +2,7 @@ import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { AppIcon } from "@/lib/appIcon";
 
-// Header and footer for the public pages (home page, privacy policy), which signed-out visitors see.
+// Header and footer for the public pages (home page, privacy policy, terms), which signed-out visitors see.
 
 export function SiteHeader() {
   return (
@@ -33,6 +33,9 @@ export function SiteFooter() {
           </Link>
           <Link href="/privacy" className="hover:underline">
             Privacy
+          </Link>
+          <Link href="/terms" className="hover:underline">
+            Terms
           </Link>
           <Link href="/login" className="hover:underline">
             Sign in

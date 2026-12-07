@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, MailCheck, Smartphone, ArrowLeft, Loader2, Send, Users, Bookmark } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -331,6 +332,17 @@ export default function LoginPage() {
             </form>
           )}
         </div>
+        <p className="mt-4 text-center text-xs text-muted">
+          By continuing, you agree to our{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-ink">
+            Terms of service
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+            Privacy policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );

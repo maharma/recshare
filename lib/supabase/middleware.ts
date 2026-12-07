@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeReturnPath } from "@/lib/returnTo";
 
 // /email: unsubscribe links work without signing in. /feedback: anyone can send it, anonymously if signed out.
-// /privacy: the privacy policy. /api/cron: scheduled jobs, which check a secret instead.
-const PUBLIC_PATHS = ["/login", "/auth", "/email", "/feedback", "/privacy", "/api/cron"];
+// /privacy, /terms: the privacy policy and terms of service. /api/cron: scheduled jobs, which check a secret instead.
+const PUBLIC_PATHS = ["/login", "/auth", "/email", "/feedback", "/privacy", "/terms", "/api/cron"];
 // A recommendation's page and link-preview image: the page shows public ones to anyone and asks to sign in otherwise.
 const PUBLIC_REC = /^\/r\/[0-9a-f-]{36}(\/opengraph-image[^/]*)?\/?$/i;
 
