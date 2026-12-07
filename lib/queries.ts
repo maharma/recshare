@@ -1,5 +1,7 @@
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { REC_SELECT, type Author, type Recommendation } from "@/lib/types";
+import { createClient } from "@/lib/supabase/server";
+import { REC_SELECT, type Author, type Category, type Recipient, type Recommendation } from "@/lib/types";
 
 /** IDs (of the given recommendations) that the user has liked. */
 export async function likedIds(supabase: SupabaseClient, userId: string, recIds: string[]) {
@@ -35,13 +37,16 @@ export async function listFriends(supabase: SupabaseClient, userId: string): Pro
     .sort((a, b) => (a.display_name ?? "").localeCompare(b.display_name ?? ""));
 }
 
-/** Friends a recommendation was sent to (only the author can see the full list). */
-export async function listRecipients(supabase: SupabaseClient, recId: string): Promise<Author[]> {
-  const { data } = await supabase
-    .from("recommendation_recipients")
-    .select("recipient:profiles!recommendation_recipients_recipient_id_fkey(id, display_name, avatar_url)")
-    .eq("recommendation_id", recId);
-  return ((data ?? []) as unknown as { recipient: Author | null }[]).flatMap((r) => (r.recipient ? [r.recipient] : []));
+type RecipientRow = { recommendation_id: string; via_link: boolean; recipient: Author | null };
+const RECIPIENT_SELECT =
+  "recommendation_id, via_link, recipient:profiles!recommendation_recipients_recipient_id_fkey(id, display_name, avatar_url)";
+
+/** Who has a recommendation: friends it was sent to, and people who opened its link (only the author sees all). */
+export async function listRecipients(supabase: SupabaseClient, recId: string): Promise<Recipient[]> {
+  const { data } = await supabase.from("recommendation_recipients").select(RECIPIENT_SELECT).eq("recommendation_id", recId);
+  return ((data ?? []) as unknown as RecipientRow[]).flatMap((r) =>
+    r.recipient ? [{ ...r.recipient, via_link: r.via_link }] : [],
+  );
 }
 
 /**
@@ -53,6 +58,7 @@ export async function recentRecipientIds(supabase: SupabaseClient, userId: strin
     .from("recommendation_recipients")
     .select("recipient_id, rec:recommendations!inner(user_id)")
     .eq("rec.user_id", userId)
+    .eq("via_link", false)
     .order("created_at", { ascending: false })
     .limit(200);
   const ids: string[] = [];
@@ -65,17 +71,13 @@ export async function recentRecipientIds(supabase: SupabaseClient, userId: strin
 
 /** Recipients for several of the author's recommendations at once, keyed by recommendation id. */
 export async function recipientsByRec(supabase: SupabaseClient, recIds: string[]) {
-  const map = new Map<string, Author[]>();
+  const map = new Map<string, Recipient[]>();
   if (!recIds.length) return map;
-  const { data } = await supabase
-    .from("recommendation_recipients")
-    .select(
-      "recommendation_id, recipient:profiles!recommendation_recipients_recipient_id_fkey(id, display_name, avatar_url)",
-    )
-    .in("recommendation_id", recIds);
-  for (const row of (data ?? []) as unknown as { recommendation_id: string; recipient: Author | null }[]) {
+  const { data } = await supabase.from("recommendation_recipients").select(RECIPIENT_SELECT).in("recommendation_id", recIds);
+  for (const row of (data ?? []) as unknown as RecipientRow[]) {
     if (!row.recipient) continue;
-    map.set(row.recommendation_id, [...(map.get(row.recommendation_id) ?? []), row.recipient]);
+    const person = { ...row.recipient, via_link: row.via_link };
+    map.set(row.recommendation_id, [...(map.get(row.recommendation_id) ?? []), person]);
   }
   return map;
 }
@@ -96,6 +98,51 @@ export function asReceived(data: unknown): Recommendation[] {
     r.rec ? [{ ...r.rec, sent_at: r.created_at }] : [],
   );
 }
+
+/**
+ * Select string for `recommendation_marks`, to list recommendations by when you marked them (read the rows with
+ * `asMarked`). Filter on `user_id` and `kind`. Unlike `receivedSelect`, this includes public recommendations you
+ * opened from a link without anyone sending them to you.
+ */
+export const markedSelect = `created_at, rec:recommendations!inner(${REC_SELECT})`;
+
+export function asMarked(data: unknown): Recommendation[] {
+  return ((data ?? []) as { rec: Recommendation | null }[]).flatMap((r) => (r.rec ? [r.rec] : []));
+}
+
+type PublicRecRow = {
+  id: string;
+  user_id: string;
+  category: Category;
+  title: string;
+  description: string | null;
+  link_url: string | null;
+  image_url: string | null;
+  location_text: string | null;
+  rating: number | null;
+  created_at: string;
+  author_name: string | null;
+  author_avatar_url: string | null;
+  like_count: number;
+};
+
+/**
+ * A public recommendation by id, readable without signing in (for visitors and link previews); null when it's
+ * private or gone. Deduplicated per request.
+ */
+export const getPublicRec = cache(async (id: string): Promise<Recommendation | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("public_recommendation", { rec_id: id }).maybeSingle();
+  const row = data as PublicRecRow | null;
+  if (!row) return null;
+  const { author_name, author_avatar_url, like_count, ...rec } = row;
+  return {
+    ...rec,
+    is_public: true,
+    author: { id: rec.user_id, display_name: author_name, avatar_url: author_avatar_url },
+    likes: [{ count: Number(like_count) }],
+  };
+});
 
 /**
  * The user's own recommendation of the same thing as one they received, if there is one. Same thing = the details that

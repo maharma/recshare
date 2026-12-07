@@ -63,7 +63,7 @@ export default async function SendRecPage({ params }: { params: Promise<{ id: st
             {recipients.length > 0 && (
               <p className="mt-2 flex items-start gap-2 text-sm text-muted">
                 <Send size={16} className="mt-0.5 shrink-0" />
-                <span>Already sent to {recipients.map((r) => displayName(r)).join(", ")}</span>
+                <span>Already shared with {recipients.map((r) => displayName(r)).join(", ")}</span>
               </p>
             )}
             {!mine && (

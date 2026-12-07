@@ -4,7 +4,9 @@ Share movies, shows, books, places, food, music and events with your friends —
 
 - Passwordless sign-in with an email link or SMS code (Supabase Auth)
 - Add friends by their email or mobile number; requests must be accepted
-- Recommendations are visible only to you and your accepted friends (enforced by Postgres RLS)
+- Send a recommendation to chosen friends now or later; friends see only what was sent to them (enforced by Postgres RLS)
+- Public recommendations (the default) can be shared by link and viewed without an account; liking, saving,
+  ignoring or sending one on asks the visitor to sign in, then brings them back to it
 - Categories, 1–5 star ratings, links, locations and photos
 - Likes, a friends feed with category filters, and profile pages
 - In-app notifications (bell + live toast) for friend requests, accepted requests and recommendations sent to you

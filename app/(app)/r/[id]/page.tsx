@@ -1,26 +1,55 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Lock, MapPin, Pencil, Send, Trash2 } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft, Bookmark, EyeOff, Heart, Link2, Pencil, Send, Trash2 } from "lucide-react";
 import { deleteRecommendation } from "@/lib/actions";
-import { getSession } from "@/lib/session";
-import { asRecs, likedIds, listRecipients, marksFor } from "@/lib/queries";
-import { categoryMeta, REC_SELECT, type Author } from "@/lib/types";
-import { displayName, hostOf, timeAgo } from "@/lib/format";
-import { Avatar } from "@/components/Avatar";
+import { getOptionalSession } from "@/lib/session";
+import { asRecs, getPublicRec, likedIds, listRecipients, marksFor } from "@/lib/queries";
+import { loginHref } from "@/lib/returnTo";
+import { categoryMeta, REC_SELECT, type Author, type Recipient, type Recommendation } from "@/lib/types";
+import { displayName, timeAgo } from "@/lib/format";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LikeButton } from "@/components/LikeButton";
 import { LinkPending } from "@/components/LinkPending";
 import { MarkButtons } from "@/components/MarkButtons";
 import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
+import { RecArticle } from "@/components/RecArticle";
 import { SendLink } from "@/components/SendLink";
-import { Stars } from "@/components/Stars";
+import { ShareLinkButton } from "@/components/ShareLinkButton";
+import { VisibilityToggle } from "@/components/VisibilityToggle";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function RecPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+/** Link previews (WhatsApp, Messages, …) show a public recommendation's title; private ones stay generic. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const rec = UUID.test(id) ? await getPublicRec(id) : null;
+  if (!rec) return { title: "Recommendation · Tipster" };
+  const by = displayName(rec.author);
+  const title = `${rec.title} · recommended by ${by}`;
+  const description =
+    rec.description?.slice(0, 200) || `${by} recommends this ${categoryMeta(rec.category).label.toLowerCase()} on Tipster.`;
+  return {
+    title: `${title} · Tipster`,
+    description,
+    openGraph: { type: "article", siteName: "Tipster", title, description, url: `/r/${rec.id}` },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
+
+export default async function RecPage({ params }: Props) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const { supabase, user } = await getSession();
+  const session = await getOptionalSession();
+  if (!session) {
+    const rec = await getPublicRec(id);
+    // Private (perhaps sent to them) or gone: signing in may get them in.
+    if (!rec) redirect(loginHref(`/r/${id}`));
+    return <SignedOutRec rec={rec} />;
+  }
+  const { supabase, user } = session;
 
   const { data } = await supabase.from("recommendations").select(REC_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound(); // missing, or not sent to you
@@ -35,7 +64,7 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       .eq("recommendation_id", rec.id)
       .order("created_at", { ascending: false })
       .limit(20),
-    mine ? listRecipients(supabase, rec.id) : Promise.resolve([] as Author[]),
+    mine ? listRecipients(supabase, rec.id) : Promise.resolve([] as Recipient[]),
     mine ? Promise.resolve(new Map<string, "watch" | "ignore">()) : marksFor(supabase, user.id, [rec.id]),
     // An unread "sent you a recommendation" notification for this one gets marked read below.
     supabase
@@ -44,16 +73,24 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
       .eq("user_id", user.id)
       .eq("recommendation_id", rec.id)
       .is("read_at", null),
-    // When it was sent to you (no row for your own).
+    // When it was sent to you, or you first opened its link (no row for your own).
     supabase
       .from("recommendation_recipients")
-      .select("created_at")
+      .select("created_at, via_link")
       .eq("recommendation_id", rec.id)
       .eq("recipient_id", user.id)
       .maybeSingle(),
   ]);
   const likers = ((likerRows ?? []) as unknown as { user: Author | null }[]).flatMap((r) => (r.user ? [r.user] : []));
-  const cat = categoryMeta(rec.category);
+
+  // Opened someone's shared link (WhatsApp, Messages, …): keep it in your feed, and let its author see you have it.
+  let got = received as { created_at: string; via_link: boolean } | null;
+  if (!mine && !got && rec.is_public) {
+    const { error } = await supabase.rpc("open_shared_recommendation", { rec_id: rec.id });
+    if (!error) got = { created_at: new Date().toISOString(), via_link: true };
+  }
+  const sentTo = recipients.filter((r) => !r.via_link);
+  const openedBy = recipients.filter((r) => r.via_link);
 
   return (
     <div className="space-y-4">
@@ -62,119 +99,109 @@ export default async function RecPage({ params }: { params: Promise<{ id: string
         <ArrowLeft size={14} /> Back
       </Link>
 
-      <article className="card overflow-hidden">
-        {rec.image_url && <img src={rec.image_url} alt="" className="max-h-[28rem] w-full bg-soft object-cover" />}
-        <div className="space-y-4 p-5">
-          <Link href={mine ? "/me" : `/u/${rec.user_id}`} className="flex items-center gap-3">
-            <Avatar user={rec.author} />
-            <div className="min-w-0">
-              <p className="truncate font-medium">{mine ? "You" : displayName(rec.author)} recommended</p>
-              <p className="text-xs text-muted">
-                {timeAgo(received?.created_at ?? rec.created_at)}
-                {!mine && " · sent to you"}
-              </p>
-            </div>
-          </Link>
-
-          <div>
-            <p className="mb-1 text-sm font-medium text-muted">
-              {cat.emoji} {cat.label}
-            </p>
-            <h1 className="text-2xl leading-tight font-bold tracking-tight">{rec.title}</h1>
-            {rec.rating ? (
-              <div className="mt-2">
-                <Stars rating={rec.rating} size={18} />
-              </div>
-            ) : null}
-          </div>
-
-          {rec.description && <p className="leading-relaxed whitespace-pre-wrap">{rec.description}</p>}
-
-          {(rec.location_text || rec.link_url) && (
-            <div className="space-y-2 text-sm">
-              {rec.location_text && (
-                <a
-                  // An event's title isn't somewhere on the map, so look up just the venue.
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rec.category === "event" ? rec.location_text : `${rec.title}, ${rec.location_text}`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-muted hover:text-ink"
-                >
-                  <MapPin size={16} /> {rec.location_text}
-                </a>
-              )}
-              {rec.link_url && (
-                <a
-                  href={rec.link_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 font-medium text-accent"
-                >
-                  <ExternalLink size={16} /> {hostOf(rec.link_url)}
-                </a>
-              )}
-            </div>
-          )}
-
-          {mine && (
-            <p className="flex items-start gap-2 text-sm text-muted">
-              {recipients.length ? (
-                <>
-                  <Send size={16} className="mt-0.5 shrink-0" />
-                  <span>
-                    Sent to {recipients.map((r) => displayName(r)).join(", ")}{" "}
-                    <Link href={`/r/${rec.id}/send`} className="font-medium whitespace-nowrap text-accent">
-                      Send to more
-                      <LinkPending />
-                    </Link>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Lock size={16} className="mt-0.5 shrink-0" />
-                  <span>
-                    Not sent to anyone yet.{" "}
-                    <Link href={`/r/${rec.id}/send`} className="font-medium text-accent">
-                      Pick friends
-                      <LinkPending />
-                    </Link>
-                  </span>
-                </>
-              )}
-            </p>
-          )}
-
-          <div className="flex items-center gap-2 border-t border-line pt-3">
-            <LikeButton id={rec.id} liked={liked.has(rec.id)} count={rec.likes?.[0]?.count ?? 0} />
-            {!mine && <MarkButtons id={rec.id} mark={marks.get(rec.id) ?? null} />}
-            {!mine && <SendLink id={rec.id} title={rec.title} />}
-            {likers.length > 0 && (
-              <p className="min-w-0 truncate text-sm text-muted">
-                Liked by {likers.map((l) => (l.id === user.id ? "you" : displayName(l))).slice(0, 3).join(", ")}
-                {likers.length > 3 && ` and ${(rec.likes?.[0]?.count ?? likers.length) - 3} more`}
-              </p>
-            )}
-            {mine && (
-              <div className="ml-auto flex shrink-0 gap-2">
-                <Link href={`/r/${rec.id}/edit`} className="btn-ghost px-3 py-2" aria-label="Edit">
-                  <Pencil size={16} />
+      <RecArticle
+        rec={rec}
+        byline={mine ? "You" : displayName(rec.author)}
+        when={`${timeAgo(got?.created_at ?? rec.created_at)}${got ? (got.via_link ? " · shared with you" : " · sent to you") : ""}`}
+        authorHref={mine ? "/me" : `/u/${rec.user_id}`}
+      >
+        {mine && (
+          <div className="space-y-2 text-sm text-muted">
+            <p className="flex items-start gap-2">
+              <Send size={16} className="mt-0.5 shrink-0" />
+              <span>
+                {sentTo.length
+                  ? `Sent to ${sentTo.map((r) => displayName(r)).join(", ")}`
+                  : "Not sent to any friends yet."}{" "}
+                <Link href={`/r/${rec.id}/send`} className="font-medium whitespace-nowrap text-accent">
+                  {sentTo.length ? "Send to more" : "Pick friends"}
+                  <LinkPending />
                 </Link>
-                <form action={deleteRecommendation}>
-                  <input type="hidden" name="id" value={rec.id} />
-                  <ConfirmButton
-                    variant="ghost"
-                    className="px-3 py-2 text-danger"
-                    aria-label="Delete"
-                    message="Delete this recommendation? This can't be undone."
-                  >
-                    <Trash2 size={16} />
-                  </ConfirmButton>
-                </form>
-              </div>
+              </span>
+            </p>
+            {openedBy.length > 0 && (
+              <p className="flex items-start gap-2">
+                <Link2 size={16} className="mt-0.5 shrink-0" />
+                <span>Opened from your link by {openedBy.map((r) => displayName(r)).join(", ")}</span>
+              </p>
             )}
+            <VisibilityToggle id={rec.id} title={rec.title} isPublic={rec.is_public} />
           </div>
+        )}
+
+        <div className="flex items-center gap-2 border-t border-line pt-3">
+          <LikeButton id={rec.id} liked={liked.has(rec.id)} count={rec.likes?.[0]?.count ?? 0} />
+          {!mine && <MarkButtons id={rec.id} mark={marks.get(rec.id) ?? null} />}
+          {!mine && <SendLink id={rec.id} title={rec.title} />}
+          {!mine && rec.is_public && <ShareLinkButton id={rec.id} title={rec.title} />}
+          {likers.length > 0 && (
+            <p className="min-w-0 truncate text-sm text-muted">
+              Liked by {likers.map((l) => (l.id === user.id ? "you" : displayName(l))).slice(0, 3).join(", ")}
+              {likers.length > 3 && ` and ${(rec.likes?.[0]?.count ?? likers.length) - 3} more`}
+            </p>
+          )}
+          {mine && (
+            <div className="ml-auto flex shrink-0 gap-2">
+              <Link href={`/r/${rec.id}/edit`} className="btn-ghost px-3 py-2" aria-label="Edit">
+                <Pencil size={16} />
+              </Link>
+              <form action={deleteRecommendation}>
+                <input type="hidden" name="id" value={rec.id} />
+                <ConfirmButton
+                  variant="ghost"
+                  className="px-3 py-2 text-danger"
+                  aria-label="Delete"
+                  message="Delete this recommendation? This can't be undone."
+                >
+                  <Trash2 size={16} />
+                </ConfirmButton>
+              </form>
+            </div>
+          )}
         </div>
-      </article>
+      </RecArticle>
+    </div>
+  );
+}
+
+/** A public recommendation for someone who isn't signed in: everything to see, and each action asks them to sign in. */
+function SignedOutRec({ rec }: { rec: Recommendation }) {
+  const signIn = loginHref(`/r/${rec.id}`);
+  const likes = rec.likes?.[0]?.count ?? 0;
+  const pill = "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-muted transition hover:text-ink";
+
+  return (
+    <div className="space-y-4">
+      <RecArticle rec={rec} byline={displayName(rec.author)} when={timeAgo(rec.created_at)}>
+        <div className="flex items-center gap-2 border-t border-line pt-3">
+          <Link href={signIn} className={pill} aria-label="Sign in to like this">
+            <Heart size={18} />
+            {likes > 0 && <span className="tabular-nums">{likes}</span>}
+          </Link>
+          <Link href={signIn} className={pill} aria-label="Sign in to add this to your watch list">
+            <Bookmark size={18} />
+            <span className="hidden sm:inline">Watch list</span>
+          </Link>
+          <Link href={signIn} className={pill} aria-label="Sign in to ignore this">
+            <EyeOff size={18} />
+            <span className="hidden sm:inline">Ignore</span>
+          </Link>
+          <Link href={signIn} className={pill} aria-label="Sign in to send this to friends">
+            <Send size={17} /> Send
+          </Link>
+        </div>
+      </RecArticle>
+
+      <div className="card p-5 text-center">
+        <p className="font-semibold">{displayName(rec.author)} shared this on Tipster</p>
+        <p className="mt-1 text-sm text-balance text-muted">
+          Sign in to like it, save it to your watch list or send it to your friends. New here? Signing in creates your
+          account.
+        </p>
+        <Link href={signIn} className="btn-primary mt-4">
+          Sign in to Tipster
+        </Link>
+      </div>
     </div>
   );
 }

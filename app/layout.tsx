@@ -11,8 +11,8 @@ const description =
   "Recommend the movies, books and places you love, and see what friends and family recommend to you in one feed. Save the good ones to your watch list and ignore the rest.";
 
 export const metadata: Metadata = {
-  // Makes the share-preview image URL absolute (app/opengraph-image.tsx).
-  metadataBase: new URL("https://www.gotipster.app"),
+  // Makes share-preview URLs absolute (opengraph-image.tsx files). SITE_URL lets the dev site preview its own pages.
+  metadataBase: new URL(process.env.SITE_URL?.trim() || "https://www.gotipster.app"),
   title: "Tipster: tips from the people closest to you",
   description,
   openGraph: {

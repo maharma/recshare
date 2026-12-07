@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, MailCheck, Smartphone, ArrowLeft, Loader2, Send, Users, Bookmark } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { RETURN_COOKIE, safeReturnPath } from "@/lib/returnTo";
 import { toE164 } from "@/lib/types";
 
 const COUNTRY_CODES = [
@@ -47,12 +48,24 @@ export default function LoginPage() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  /** The page to go back to after signing in, e.g. a recommendation someone shared. */
+  const [returnTo, setReturnTo] = useState<string | null>(null);
 
   useEffect(() => {
-    const err = new URLSearchParams(window.location.search).get("error");
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
     if (err === "link")
       setError("That link has expired, was already used or was opened in a different browser. Request a new one below.");
     if (err === "oauth") setError("Google sign-in didn't complete. Please try again.");
+
+    // Remembered in a cookie so it survives the trip to Google or the email inbox (read by /auth/confirm).
+    const back = safeReturnPath(params.get("next"));
+    if (back) {
+      document.cookie = `${RETURN_COOKIE}=${encodeURIComponent(back)}; path=/; max-age=3600; samesite=lax`;
+      setReturnTo(back);
+    } else if (!err) {
+      document.cookie = `${RETURN_COOKIE}=; path=/; max-age=0; samesite=lax`;
+    }
   }, []);
 
   async function signInWithGoogle() {
@@ -117,7 +130,7 @@ export default function LoginPage() {
       setBusy(false);
       return setError(error.message);
     }
-    router.replace("/");
+    router.replace(returnTo ?? "/");
     router.refresh();
   }
 
@@ -145,6 +158,12 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
+
+        {returnTo?.startsWith("/r/") && (
+          <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-center text-sm">
+            Sign in to like, save or pass on that recommendation. We&apos;ll take you right back to it.
+          </p>
+        )}
 
         <div className="card p-6 shadow-sm">
           {step === "enter" ? (

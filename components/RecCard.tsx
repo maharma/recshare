@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ExternalLink, Lock, MapPin, Send, UserPlus } from "lucide-react";
-import type { Author, Recommendation } from "@/lib/types";
+import { ExternalLink, Globe, Link2, Lock, MapPin, Send, UserPlus } from "lucide-react";
+import type { Recipient, Recommendation } from "@/lib/types";
 import { categoryMeta } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -20,13 +20,16 @@ export function RecCard({
   rec: Recommendation;
   liked: boolean;
   showAuthor?: boolean;
-  /** For the author's own list: who the recommendation was sent to, with a link to send it to more friends. */
-  sentTo?: Author[];
+  /** For the author's own list: who has the recommendation, with a link to send it to more friends. */
+  sentTo?: Recipient[];
   /** For recommendations sent to you: shows watch-list / ignore buttons. Omit to hide them. */
   mark?: Mark;
 }) {
   const cat = categoryMeta(rec.category);
   const when = rec.sent_at ?? rec.created_at;
+  const sent = sentTo?.filter((p) => !p.via_link) ?? [];
+  const opened = sentTo?.filter((p) => p.via_link) ?? [];
+  const names = (people: Recipient[]) => people.map((p) => displayName(p)).join(", ");
   return (
     <article className="card overflow-hidden">
       {showAuthor && (
@@ -62,23 +65,32 @@ export function RecCard({
 
       {sentTo && (
         <div className="flex items-center gap-1.5 px-4 pt-1 text-xs text-muted">
-          {sentTo.length ? (
+          {sent.length || opened.length ? (
             <>
-              <Send size={13} className="shrink-0" />
-              <span className="truncate">To {sentTo.map((p) => displayName(p)).join(", ")}</span>
+              {sent.length ? <Send size={13} className="shrink-0" /> : <Link2 size={13} className="shrink-0" />}
+              <span className="truncate">
+                {[sent.length && `To ${names(sent)}`, opened.length && `Link opened by ${names(opened)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </>
+          ) : rec.is_public ? (
+            <>
+              <Globe size={13} className="shrink-0" />
+              <span className="truncate">Public link · not sent to friends yet</span>
             </>
           ) : (
             <>
               <Lock size={13} className="shrink-0" />
-              <span>Not sent to anyone yet</span>
+              <span className="truncate">Private · not sent to anyone yet</span>
             </>
           )}
           <Link
             href={`/r/${rec.id}/send`}
-            aria-label={`Send “${rec.title}” to ${sentTo.length ? "more friends" : "friends"}`}
+            aria-label={`Send “${rec.title}” to ${sent.length ? "more friends" : "friends"}`}
             className="-my-1 ml-auto inline-flex shrink-0 items-center gap-1 py-1 pl-2 text-sm font-medium text-accent"
           >
-            <UserPlus size={14} /> {sentTo.length ? "Send to more" : "Send"}
+            <UserPlus size={14} /> {sent.length ? "Send to more" : "Send"}
             <LinkPending />
           </Link>
         </div>

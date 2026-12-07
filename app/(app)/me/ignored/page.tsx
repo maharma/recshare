@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getSession } from "@/lib/session";
-import { asReceived, likedIds, receivedSelect } from "@/lib/queries";
+import { asMarked, likedIds, markedSelect } from "@/lib/queries";
 import { EmptyState } from "@/components/EmptyState";
 import { RecCard } from "@/components/RecCard";
 
@@ -10,15 +10,15 @@ export const metadata = { title: "Ignored · Tipster" };
 export default async function IgnoredPage() {
   const { supabase, user } = await getSession();
 
-  // Embedded marks are RLS-limited to your own, so the inner join keeps only recs you ignored.
+  // Newest first; includes public recommendations you ignored from a link that nobody sent you.
   const { data, error } = await supabase
-    .from("recommendation_recipients")
-    .select(receivedSelect("mark:recommendation_marks!inner(kind)"))
-    .eq("recipient_id", user.id)
-    .eq("rec.mark.kind", "ignore")
+    .from("recommendation_marks")
+    .select(markedSelect)
+    .eq("user_id", user.id)
+    .eq("kind", "ignore")
     .order("created_at", { ascending: false })
     .limit(200);
-  const recs = asReceived(data);
+  const recs = asMarked(data);
   const liked = await likedIds(supabase, user.id, recs.map((r) => r.id));
 
   return (

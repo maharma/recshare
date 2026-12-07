@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Star } from "lucide-react";
+import { Globe, Lock, Star } from "lucide-react";
 import clsx from "clsx";
 import { saveRecommendation } from "@/lib/actions";
 import { CATEGORIES, type Author, type Category, type Recommendation } from "@/lib/types";
@@ -40,6 +40,7 @@ export function RecForm({
   const [category, setCategory] = useState<Category>(rec?.category ?? "movie");
   const [rating, setRating] = useState<number>(rec?.rating ?? 0);
   const [hover, setHover] = useState(0);
+  const [isPublic, setIsPublic] = useState(rec?.is_public ?? true);
   const showLocation = category === "place" || category === "food" || category === "event" || !!rec?.location_text;
 
   return (
@@ -174,7 +175,9 @@ export function RecForm({
 
       <fieldset>
         <div className="mb-1.5 flex items-baseline justify-between">
-          <legend className="label mb-0">Send to</legend>
+          <legend className="label mb-0">
+            Send to friends <span className="font-normal text-muted">(optional)</span>
+          </legend>
           {friends.length > 1 && (
             <button
               type="button"
@@ -187,7 +190,7 @@ export function RecForm({
         </div>
         {friends.length === 0 ? (
           <p className="rounded-xl border border-line bg-soft p-3 text-sm text-muted">
-            You need at least one friend to send a recommendation to.{" "}
+            No friends on Tipster yet. You can still save this and share its link.{" "}
             <Link href="/friends" className="font-medium text-accent">
               Add friends
             </Link>
@@ -202,21 +205,40 @@ export function RecForm({
             />
             <p className="mt-1.5 text-xs text-muted">
               {recipients.size === 0
-                ? "Only the friends you pick will see this."
-                : `Visible to ${recipients.size} friend${recipients.size === 1 ? "" : "s"} you picked.`}
+                ? "You can also send it to friends later."
+                : `Sending to ${recipients.size} friend${recipients.size === 1 ? "" : "s"}.`}
             </p>
           </>
         )}
       </fieldset>
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5 transition hover:bg-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/40">
+        <input
+          type="checkbox"
+          name="is_public"
+          checked={isPublic}
+          onChange={(e) => setIsPublic(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+        />
+        <span className="text-sm">
+          <span className="flex items-center gap-1.5 font-medium">
+            {isPublic ? <Globe size={15} /> : <Lock size={15} />} Anyone with the link can see it
+          </span>
+          <span className="mt-0.5 block text-muted">
+            {isPublic
+              ? "Share it anywhere, even with people who aren't on Tipster."
+              : "Only you and the friends you send it to can see it."}
+          </span>
+        </span>
+      </label>
+
       <FormMessage state={state} />
 
       <SubmitButton
         className="w-full"
-        disabled={friends.length === 0 || recipients.size === 0}
-        pendingText={rec ? "Saving…" : "Sending recommendation…"}
+        pendingText={rec ? "Saving…" : recipients.size ? "Sending recommendation…" : "Saving…"}
       >
-        {rec ? "Save changes" : "Send recommendation"}
+        {rec ? "Save changes" : recipients.size ? "Send recommendation" : "Save recommendation"}
       </SubmitButton>
     </form>
   );

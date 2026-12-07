@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { emailNotificationsFrom } from "@/lib/email";
 import { ownVersionOf } from "@/lib/queries";
+import { RETURN_COOKIE, returnPathFromCookie } from "@/lib/returnTo";
 import { isCategory } from "@/lib/types";
 import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
@@ -111,7 +113,13 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   }
 
   revalidatePath("/", "layout");
-  if (str(formData, "next") === "home") redirect("/");
+  if (str(formData, "next") === "home") {
+    // Signed up from a shared recommendation: go back to it now that they have a name.
+    const jar = await cookies();
+    const back = returnPathFromCookie(jar.get(RETURN_COOKIE)?.value);
+    jar.delete(RETURN_COOKIE);
+    redirect(back ?? "/");
+  }
   return { message: "Profile saved." };
 }
 
@@ -146,8 +154,8 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5))
     return { error: "Rating must be 1–5." };
 
+  // Optional: it can be saved now and sent to friends later, or just shared by link.
   const recipients = pickedRecipients(formData);
-  if (!recipients.length) return { error: "Pick at least one friend to send it to." };
 
   const image = await uploadImage(supabase, user.id, formData.get("image"));
   if (image.error) return { error: image.error };
@@ -159,6 +167,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
     link_url: linkUrl || null,
     location_text: location || null,
     rating,
+    is_public: formData.get("is_public") === "on",
     ...(image.url ? { image_url: image.url } : {}),
     ...(formData.get("remove_image") === "on" && !image.url ? { image_url: null } : {}),
   };
@@ -183,7 +192,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
 
   const recipErr = await setRecipients(supabase, recId, recipients);
   if (recipErr) {
-    // Don't leave a brand-new recommendation behind that nobody was sent.
+    // Sending failed, so don't leave a half-made new one behind: trying again would make a duplicate.
     if (!id) await supabase.from("recommendations").delete().eq("id", recId).eq("user_id", user.id);
     return { error: recipErr };
   }
@@ -254,6 +263,14 @@ function pickedRecipients(formData: FormData) {
 /** Adds recipients, skipping anyone who already has it. RLS only allows current friends. Returns an error message. */
 async function addRecipients(supabase: SupabaseClient, recId: string, recipients: string[]) {
   if (!recipients.length) return null;
+  // Someone who only opened its link gets it properly sent now (and notified), so swap their row.
+  const { error: swapErr } = await supabase
+    .from("recommendation_recipients")
+    .delete()
+    .eq("recommendation_id", recId)
+    .eq("via_link", true)
+    .in("recipient_id", recipients);
+  if (swapErr) return swapErr.message;
   const { error } = await supabase.from("recommendation_recipients").upsert(
     recipients.map((recipient_id) => ({ recommendation_id: recId, recipient_id })),
     { onConflict: "recommendation_id,recipient_id", ignoreDuplicates: true },
@@ -262,12 +279,13 @@ async function addRecipients(supabase: SupabaseClient, recId: string, recipients
   return error.code === "42501" ? "You can only send recommendations to your friends." : error.message;
 }
 
-/** Makes the recipient list of a recommendation exactly `recipients`. */
+/** Makes the friends a recommendation was sent to exactly `recipients`. People who opened its link keep it. */
 async function setRecipients(supabase: SupabaseClient, recId: string, recipients: string[]) {
   const { data: current, error: readErr } = await supabase
     .from("recommendation_recipients")
     .select("recipient_id")
-    .eq("recommendation_id", recId);
+    .eq("recommendation_id", recId)
+    .eq("via_link", false);
   if (readErr) return readErr.message;
   const have = new Set((current ?? []).map((r) => r.recipient_id as string));
   const toRemove = [...have].filter((r) => !recipients.includes(r));
@@ -287,6 +305,20 @@ async function setRecipients(supabase: SupabaseClient, recId: string, recipients
     if (error) return error.message;
   }
   return null;
+}
+
+/** Makes one of your recommendations public (anyone with the link can see it) or private (only you and recipients). */
+export async function setRecommendationPublic(id: string, isPublic: boolean): Promise<{ error?: string }> {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("recommendations")
+    .update({ is_public: isPublic === true })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) return { error: "Couldn't save that. Please try again." };
+  revalidatePath(`/r/${id}`);
+  revalidatePath("/me");
+  return {};
 }
 
 export async function deleteRecommendation(formData: FormData) {

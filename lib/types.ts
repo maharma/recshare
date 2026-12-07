@@ -28,6 +28,9 @@ export type Profile = {
 
 export type Author = Pick<Profile, "id" | "display_name" | "avatar_url">;
 
+/** Someone who has a recommendation: sent it by its author, or (`via_link`) opened its shared link themselves. */
+export type Recipient = Author & { via_link: boolean };
+
 export type Recommendation = {
   id: string;
   user_id: string;
@@ -38,6 +41,8 @@ export type Recommendation = {
   image_url: string | null;
   location_text: string | null;
   rating: number | null;
+  /** Anyone with the link can see it, even without an account. */
+  is_public: boolean;
   created_at: string;
   /** When it was sent to you, which can be long after it was made. Only set on recommendations you received. */
   sent_at?: string;
@@ -47,7 +52,7 @@ export type Recommendation = {
 
 /** Select string used everywhere recommendations are listed (author + like count embedded). */
 export const REC_SELECT =
-  "id, user_id, category, title, description, link_url, image_url, location_text, rating, created_at, author:profiles!recommendations_user_id_fkey(id, display_name, avatar_url), likes:recommendation_likes(count)";
+  "id, user_id, category, title, description, link_url, image_url, location_text, rating, is_public, created_at, author:profiles!recommendations_user_id_fkey(id, display_name, avatar_url), likes:recommendation_likes(count)";
 
 export const PAGE_SIZE = 20;
 

@@ -1,11 +1,37 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { getOptionalSession } from "@/lib/session";
 import { BottomNav, NotificationBell, TopNav } from "@/components/NavLinks";
 import { NotificationListener } from "@/components/NotificationListener";
+import { SignInLink } from "@/components/SignInLink";
+
+function Logo() {
+  return (
+    <span className="flex items-center gap-2 font-bold tracking-tight">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-base">⭐</span>
+      Tipster
+    </span>
+  );
+}
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, user, profile } = await getSession();
+  const session = await getOptionalSession();
+  // Signed out: the middleware only lets visitors this far for a shared recommendation's page.
+  if (!session) {
+    return (
+      <>
+        <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
+          <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
+            <Logo />
+            <SignInLink className="btn-primary py-2" />
+          </div>
+        </header>
+        <main className="mx-auto max-w-2xl px-4 pt-5 pb-12">{children}</main>
+      </>
+    );
+  }
+
+  const { supabase, user, profile } = session;
   if (!profile.display_name) redirect("/welcome");
 
   const [{ count: pendingCount }, { count: unreadCount }] = await Promise.all([
@@ -27,9 +53,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-base">⭐</span>
-            Tipster
+          <Link href="/">
+            <Logo />
           </Link>
           <TopNav me={profile} pending={pending} unread={unread} />
           <NotificationBell unread={unread} className="-mr-2 sm:hidden" />

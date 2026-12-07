@@ -32,7 +32,7 @@ export default async function EditRecPage({ params }: { params: Promise<{ id: st
       </Link>
       <h1 className="text-xl font-bold tracking-tight">Edit recommendation</h1>
       <div className="card p-5">
-        <RecForm rec={rec} friends={friends} recentIds={recentIds} initialRecipients={recipients.map((r) => r.id)} />
+        <RecForm rec={rec} friends={friends} recentIds={recentIds} initialRecipients={recipients.filter((r) => !r.via_link).map((r) => r.id)} />
       </div>
     </div>
   );

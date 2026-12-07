@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { getSession } from "@/lib/session";
-import { asReceived, likedIds, marksFor, receivedSelect } from "@/lib/queries";
-import { isCategory, PAGE_SIZE, type Category } from "@/lib/types";
+import { asMarked, asReceived, likedIds, markedSelect, marksFor, receivedSelect } from "@/lib/queries";
+import { isCategory, PAGE_SIZE, type Category, type Recommendation } from "@/lib/types";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { EmptyState } from "@/components/EmptyState";
 import { FeedSkeleton } from "@/components/FeedSkeleton";
@@ -65,25 +65,42 @@ export default async function FeedPage({
 async function FeedList({ category, watchView, page }: FeedParams) {
   const { supabase, user } = await getSession();
 
-  // What friends sent you, newest first by when it was sent: a friend can send you something they recommended to
-  // others long ago. RLS hides recommendations from former friends. Your own live on your profile (/me).
-  // Embedded marks are RLS-limited to your own.
-  // Watch-list view: only recs you marked "watch". Normal view: everything except recs you ignored.
-  const received = supabase.from("recommendation_recipients");
-  let query = watchView
-    ? received.select(receivedSelect("wl:recommendation_marks!inner(kind)")).eq("rec.wl.kind", "watch")
-    : received
-        .select(receivedSelect("ignored:recommendation_marks(kind)"))
-        .eq("rec.ignored.kind", "ignore")
-        .is("rec.ignored", null);
-  query = query
-    .eq("recipient_id", user.id)
-    .order("created_at", { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE); // one extra row tells us if there's another page
-  if (category) query = query.eq("rec.category", category);
-  const { data, error } = await query;
+  const from = (page - 1) * PAGE_SIZE;
+  const to = page * PAGE_SIZE; // one extra row tells us if there's another page
+  let rows: Recommendation[];
+  let error: { message: string } | null;
+  if (watchView) {
+    // Everything you added to your watch list, newest first, including public recommendations you opened from a
+    // link that nobody sent you.
+    let query = supabase
+      .from("recommendation_marks")
+      .select(markedSelect)
+      .eq("user_id", user.id)
+      .eq("kind", "watch")
+      .order("created_at", { ascending: false })
+      .range(from, to);
+    if (category) query = query.eq("rec.category", category);
+    const res = await query;
+    ({ error } = res);
+    rows = asMarked(res.data);
+  } else {
+    // What friends sent you, newest first by when it was sent: a friend can send you something they recommended to
+    // others long ago. RLS hides what former friends sent you. Your own live on your profile (/me).
+    // Embedded marks are RLS-limited to your own, so this drops the ones you ignored.
+    let query = supabase
+      .from("recommendation_recipients")
+      .select(receivedSelect("ignored:recommendation_marks(kind)"))
+      .eq("rec.ignored.kind", "ignore")
+      .is("rec.ignored", null)
+      .eq("recipient_id", user.id)
+      .order("created_at", { ascending: false })
+      .range(from, to);
+    if (category) query = query.eq("rec.category", category);
+    const res = await query;
+    ({ error } = res);
+    rows = asReceived(res.data);
+  }
 
-  const rows = asReceived(data);
   const hasMore = rows.length > PAGE_SIZE;
   const recs = rows.slice(0, PAGE_SIZE);
   const recIds = recs.map((r) => r.id);

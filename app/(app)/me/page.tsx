@@ -57,7 +57,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       </ProfileHeader>
 
       <div className="flex items-center justify-between pt-2">
-        <h2 className="font-semibold">Sent by you</h2>
+        <h2 className="font-semibold">Your recommendations</h2>
         <Link href="/new" className="text-sm font-medium text-accent">
           + Recommend something
         </Link>
