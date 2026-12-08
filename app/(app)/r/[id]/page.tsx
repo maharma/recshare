@@ -14,13 +14,14 @@ import { LinkPending } from "@/components/LinkPending";
 import { MarkButtons } from "@/components/MarkButtons";
 import { MarkNotificationsRead } from "@/components/MarkNotificationsRead";
 import { RecArticle } from "@/components/RecArticle";
+import { RecordView } from "@/components/RecordView";
 import { SendLink } from "@/components/SendLink";
 import { ShareLinkButton } from "@/components/ShareLinkButton";
 import { VisibilityToggle } from "@/components/VisibilityToggle";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> };
 
 /** Link previews (WhatsApp, Messages, …) show a public recommendation's title; private ones stay generic. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -39,8 +40,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function RecPage({ params }: Props) {
+export default async function RecPage({ params, searchParams }: Props) {
   const { id } = await params;
+  // Opened from Explore rather than from a link someone shared.
+  const fromExplore = (await searchParams).from === "explore";
   if (!UUID.test(id)) notFound();
   const session = await getOptionalSession();
   if (!session) {
@@ -84,8 +87,9 @@ export default async function RecPage({ params }: Props) {
   const likers = ((likerRows ?? []) as unknown as { user: Author | null }[]).flatMap((r) => (r.user ? [r.user] : []));
 
   // Opened someone's shared link (WhatsApp, Messages, …): keep it in your feed, and let its author see you have it.
+  // Browsing Explore doesn't: nobody shared it with you.
   let got = received as { created_at: string; via_link: boolean } | null;
-  if (!mine && !got && rec.is_public) {
+  if (!mine && !got && rec.is_public && !fromExplore) {
     const { error } = await supabase.rpc("open_shared_recommendation", { rec_id: rec.id });
     if (!error) got = { created_at: new Date().toISOString(), via_link: true };
   }
@@ -95,7 +99,8 @@ export default async function RecPage({ params }: Props) {
   return (
     <div className="space-y-4">
       <MarkNotificationsRead unread={unreadNotes ?? 0} recommendationId={rec.id} />
-      <Link href={mine ? "/me" : "/"} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+      {!mine && rec.is_public && <RecordView id={rec.id} />}
+      <Link href={fromExplore ? "/explore" : mine ? "/me" : "/"} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <ArrowLeft size={14} /> Back
       </Link>
 
@@ -172,6 +177,7 @@ function SignedOutRec({ rec }: { rec: Recommendation }) {
 
   return (
     <div className="space-y-4">
+      <RecordView id={rec.id} />
       <RecArticle rec={rec} byline={displayName(rec.author)} when={timeAgo(rec.created_at)}>
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <Link href={signIn} className={pill} aria-label="Sign in to like this">

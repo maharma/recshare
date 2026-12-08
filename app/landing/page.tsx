@@ -127,7 +127,7 @@ const FAQ = [
   },
   {
     q: "Who can see my recommendations?",
-    a: "New recommendations are public, so anyone with the link can open them. You can make any recommendation private, and then only the friends you send it to can see it.",
+    a: "New recommendations are public, so everyone on Tipster can find them on Explore and anyone with the link can open them. You can make any recommendation private, and then only the friends you send it to can see it.",
   },
   {
     q: "How do I install Tipster on my phone?",

@@ -222,11 +222,11 @@ export function RecForm({
         />
         <span className="text-sm">
           <span className="flex items-center gap-1.5 font-medium">
-            {isPublic ? <Globe size={15} /> : <Lock size={15} />} Anyone with the link can see it
+            {isPublic ? <Globe size={15} /> : <Lock size={15} />} Public: on Explore, and anyone with the link can see it
           </span>
           <span className="mt-0.5 block text-muted">
             {isPublic
-              ? "Share it anywhere, even with people who aren't on Tipster."
+              ? "Everyone on Tipster can find it on Explore, and you can share its link anywhere, even with people who aren't on Tipster."
               : "Only you and the friends you send it to can see it."}
           </span>
         </span>

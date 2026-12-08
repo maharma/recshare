@@ -41,7 +41,7 @@ export type Recommendation = {
   image_url: string | null;
   location_text: string | null;
   rating: number | null;
-  /** Anyone with the link can see it, even without an account. */
+  /** Listed on Explore, and anyone with the link can see it, even without an account. */
   is_public: boolean;
   created_at: string;
   /** When it was sent to you, which can be long after it was made. Only set on recommendations you received. */

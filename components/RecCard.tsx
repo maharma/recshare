@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, Globe, Link2, Lock, MapPin, Send, UserPlus } from "lucide-react";
+import { ExternalLink, Eye, Globe, Link2, Lock, MapPin, Send, UserPlus } from "lucide-react";
 import type { Recipient, Recommendation } from "@/lib/types";
 import { categoryMeta } from "@/lib/types";
 import { displayName, hostOf, timeAgo } from "@/lib/format";
@@ -16,6 +16,8 @@ export function RecCard({
   showAuthor = true,
   sentTo,
   mark,
+  views,
+  href = `/r/${rec.id}`,
 }: {
   rec: Recommendation;
   liked: boolean;
@@ -24,6 +26,10 @@ export function RecCard({
   sentTo?: Recipient[];
   /** For recommendations sent to you: shows watch-list / ignore buttons. Omit to hide them. */
   mark?: Mark;
+  /** For Explore: how many times it's been opened. Omit to hide it. */
+  views?: number;
+  /** Where the card opens; defaults to the recommendation's page. */
+  href?: string;
 }) {
   const cat = categoryMeta(rec.category);
   const when = rec.sent_at ?? rec.created_at;
@@ -42,7 +48,7 @@ export function RecCard({
         </header>
       )}
 
-      <Link href={`/r/${rec.id}`} className="block px-4 pt-3 pb-1">
+      <Link href={href} className="block px-4 pt-3 pb-1">
         <div className="flex gap-4">
           <div className="min-w-0 flex-1">
             <p className="mb-1 text-xs font-medium text-muted">
@@ -98,6 +104,13 @@ export function RecCard({
 
       <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-2 text-xs text-muted">
         <LikeButton id={rec.id} liked={liked} count={rec.likes?.[0]?.count ?? 0} />
+        {!!views && (
+          <span className="inline-flex items-center gap-1.5 px-1 py-1 text-sm">
+            <Eye size={18} aria-hidden />
+            <span className="tabular-nums">{views}</span>
+            <span className="sr-only">{views === 1 ? "view" : "views"}</span>
+          </span>
+        )}
         {mark !== undefined && <MarkButtons id={rec.id} mark={mark} />}
         {!sentTo && mark !== "ignore" && <SendLink id={rec.id} title={rec.title} />}
         {(rec.location_text || rec.link_url) && (

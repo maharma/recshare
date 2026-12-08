@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 // Keep this in step with what the app actually does: tables in supabase/migrations, lib/email.ts, lib/push.ts, the
 // services below. Change UPDATED whenever the policy changes.
-const UPDATED = "7 December 2026";
+const UPDATED = "8 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy policy · Tipster",
@@ -26,8 +26,8 @@ export default function PrivacyPage() {
             <li>We keep what you need to use Tipster: your account, profile, friends and recommendations.</li>
             <li>Your email address and mobile number are never shown to other people.</li>
             <li>
-              Recommendations are public by default, so anyone with the link can open them. You can make any of them
-              private.
+              Recommendations are public by default, so everyone on Tipster can find them on Explore and anyone with the
+              link can open them. You can make any of them private.
             </li>
             <li>We don&apos;t sell your data, show ads or use tracking cookies.</li>
             <li>You can ask us to delete your account and everything in it at any time.</li>
@@ -95,9 +95,11 @@ export default function PrivacyPage() {
                 knows one of them can use it to find your profile and send you a friend request.
               </li>
               <li>
-                <strong>Public recommendations</strong>, which is the default, can be opened by anyone with the link,
-                signed in or not. They show your name and photo, and their link previews show the title and your name.
-                If someone signed in opens the link, you&apos;ll see that they opened it, and it appears in their feed.
+                <strong>Public recommendations</strong>, which is the default, are listed on the Explore page for
+                everyone signed in to Tipster, and can be opened by anyone with the link, signed in or not. They show
+                your name and photo, and Explore shows how many times each has been opened. Their link previews show
+                the title and your name. If someone signed in opens the link, you&apos;ll see that they opened it, and
+                it appears in their feed.
               </li>
               <li>
                 <strong>Private recommendations</strong> can only be seen by you and the friends you send them to.
@@ -155,7 +157,9 @@ export default function PrivacyPage() {
             <p>
               We use cookies to keep you signed in, and one that remembers which page to take you back to after you sign
               in. Your browser also stores a few settings for the app on your device, like when you dismissed the
-              install prompt. We don&apos;t use advertising or analytics cookies.
+              install prompt, and which public recommendations you&apos;ve opened on it, so each device counts as one
+              view. The view count is only a number and doesn&apos;t say who viewed it. We don&apos;t use advertising
+              or analytics cookies.
             </p>
           </section>
 

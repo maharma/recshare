@@ -317,7 +317,10 @@ async function setRecipients(supabase: SupabaseClient, recId: string, recipients
   return null;
 }
 
-/** Makes one of your recommendations public (anyone with the link can see it) or private (only you and recipients). */
+/**
+ * Makes one of your recommendations public (on Explore, and anyone with the link can see it) or private (only you and
+ * recipients).
+ */
 export async function setRecommendationPublic(id: string, isPublic: boolean): Promise<{ error?: string }> {
   const { supabase, user } = await requireUser();
   const { error } = await supabase

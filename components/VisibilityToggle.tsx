@@ -5,7 +5,7 @@ import { Globe, Lock } from "lucide-react";
 import { setRecommendationPublic } from "@/lib/actions";
 import { ShareLinkButton } from "./ShareLinkButton";
 
-/** On your own recommendation: whether anyone with the link can see it, a switch, and its share button. */
+/** On your own recommendation: whether it's public (on Explore and open to anyone with the link), a switch, and its share button. */
 export function VisibilityToggle({ id, title, isPublic }: { id: string; title: string; isPublic: boolean }) {
   const [pending, startTransition] = useTransition();
   const [state, setState] = useOptimistic(isPublic);
@@ -26,7 +26,9 @@ export function VisibilityToggle({ id, title, isPublic }: { id: string; title: s
       <p className="flex items-start gap-2">
         <Icon size={16} className="mt-0.5 shrink-0" />
         <span>
-          {state ? "Public: anyone with the link can see it." : "Private: only you and the friends you send it to can see it."}{" "}
+          {state
+            ? "Public: it's on Explore, and anyone with the link can see it."
+            : "Private: only you and the friends you send it to can see it."}{" "}
           <button
             type="button"
             onClick={toggle}

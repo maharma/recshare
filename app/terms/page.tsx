@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 // Keep this in step with what the app actually does and with app/privacy/page.tsx. Change UPDATED whenever the terms
 // change.
-const UPDATED = "7 December 2026";
+const UPDATED = "8 December 2026";
 
 const LINK = "font-medium text-accent underline-offset-4 hover:underline";
 
@@ -74,12 +74,14 @@ export default function TermsPage() {
               Your recommendations, notes, ratings, links, photos and profile belong to you. By posting them, you give
               us permission to store, copy and show them, worldwide and free of charge, only as needed to run
               Tipster. That covers showing them to the friends you send them to and in link previews, emails and
-              notifications. For public recommendations, it also covers anyone who has the link. This permission ends
+              notifications. For public recommendations, it also covers listing them on Explore for everyone signed in to
+              Tipster, and anyone who has the link. This permission ends
               when you delete the content or your account. Copies in our providers&apos; backups are removed when
               those backups expire.
             </p>
             <p>
-              Recommendations are public by default, so anyone with the link can open them and pass the link on. Make a
+              Recommendations are public by default, so everyone on Tipster can find them on Explore, and anyone with
+              the link can open them and pass the link on. Make a
               recommendation private if you only want the friends you send it to to see it.
             </p>
             <p>

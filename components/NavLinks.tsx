@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, House, Plus, Users } from "lucide-react";
+import { Bell, Compass, House, Plus, Users } from "lucide-react";
 import clsx from "clsx";
 import type { Author } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -55,6 +55,9 @@ export function TopNav({ me, pending, unread }: { me: Author; pending: number; u
       <Link href="/" className={link("/")}>
         Feed
       </Link>
+      <Link href="/explore" className={link("/explore")}>
+        Explore
+      </Link>
       <Link href="/friends" className={link("/friends")}>
         <span className="relative">
           Friends
@@ -83,6 +86,10 @@ export function BottomNav({ me, pending }: { me: Author; pending: number }) {
         <Link href="/" className={tab("/")}>
           <House size={22} />
           Feed
+        </Link>
+        <Link href="/explore" className={tab("/explore")}>
+          <Compass size={22} />
+          Explore
         </Link>
         <Link href="/new" className={tab("/new")} aria-label="Recommend something">
           <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-ink shadow-lg">
