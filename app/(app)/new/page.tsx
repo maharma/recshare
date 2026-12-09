@@ -17,7 +17,7 @@ export default async function NewRecPage() {
         <p className="text-sm text-muted">Send it to friends now, or save it and share it later.</p>
       </div>
       <div className="card p-5">
-        <RecForm friends={friends} recentIds={recentIds} />
+        <RecForm userId={user.id} friends={friends} recentIds={recentIds} />
       </div>
     </div>
   );

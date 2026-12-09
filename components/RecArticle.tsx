@@ -3,9 +3,10 @@ import { ExternalLink, MapPin } from "lucide-react";
 import { categoryMeta, type Recommendation } from "@/lib/types";
 import { hostOf } from "@/lib/format";
 import { Avatar } from "./Avatar";
+import { PhotoCarousel } from "./PhotoCarousel";
 import { Stars } from "./Stars";
 
-/** A recommendation's full page: photo, who recommended it, and the details. `children` go below (actions etc). */
+/** A recommendation's full page: photos, who recommended it, and the details. `children` go below (actions etc). */
 export function RecArticle({
   rec,
   byline,
@@ -34,7 +35,11 @@ export function RecArticle({
 
   return (
     <article className="card overflow-hidden">
-      {rec.image_url && <img src={rec.image_url} alt="" className="max-h-[28rem] w-full bg-soft object-cover" />}
+      {rec.image_urls.length > 1 ? (
+        <PhotoCarousel urls={rec.image_urls} />
+      ) : rec.image_urls.length === 1 ? (
+        <img src={rec.image_urls[0]} alt="" className="max-h-[28rem] w-full bg-soft object-cover" />
+      ) : null}
       <div className="space-y-4 p-5">
         {authorHref ? (
           <Link href={authorHref} className="flex items-center gap-3">

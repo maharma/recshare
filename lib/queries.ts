@@ -117,7 +117,7 @@ type PublicRecRow = {
   title: string;
   description: string | null;
   link_url: string | null;
-  image_url: string | null;
+  image_urls: string[];
   location_text: string | null;
   rating: number | null;
   created_at: string;

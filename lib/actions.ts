@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { emailNotificationsFrom } from "@/lib/email";
 import { ownVersionOf } from "@/lib/queries";
 import { RETURN_COOKIE, returnPathFromCookie } from "@/lib/returnTo";
-import { isCategory } from "@/lib/types";
+import { isCategory, MAX_PHOTOS } from "@/lib/types";
 import { isValidSubscription, pushAdmin, pushNotificationsFrom, pushTest } from "@/lib/push";
 
 export type FormState = { error?: string; message?: string } | undefined;
@@ -45,6 +45,22 @@ async function uploadImage(supabase: SupabaseClient, userId: string, file: FormD
   const { error } = await supabase.storage.from("rec-images").upload(path, file, { contentType: file.type });
   if (error) return { error: `Image upload failed: ${error.message}` };
   return { url: supabase.storage.from("rec-images").getPublicUrl(path).data.publicUrl };
+}
+
+/** Whether a URL is a photo in the user's own folder of our image bucket, as uploaded by `uploadPhoto`. */
+function isOwnPhoto(url: string, userId: string) {
+  try {
+    const u = new URL(url);
+    return (
+      u.origin === new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin &&
+      u.pathname.startsWith(`/storage/v1/object/public/rec-images/${userId}/`) &&
+      !u.pathname.includes("..") &&
+      !u.search &&
+      !u.hash
+    );
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -167,8 +183,10 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
   // Optional: it can be saved now and sent to friends later, or just shared by link.
   const recipients = pickedRecipients(formData);
 
-  const image = await uploadImage(supabase, user.id, formData.get("image"));
-  if (image.error) return { error: image.error };
+  // The browser uploads photos itself (RecForm) and sends their URLs, in order.
+  const photos = [...new Set(formData.getAll("image_urls").filter((v): v is string => typeof v === "string"))];
+  if (photos.length > MAX_PHOTOS) return { error: `Add up to ${MAX_PHOTOS} photos.` };
+  if (!photos.every((url) => isOwnPhoto(url, user.id))) return { error: "A photo couldn't be saved. Please add it again." };
 
   const fields = {
     category,
@@ -178,8 +196,7 @@ export async function saveRecommendation(_prev: FormState, formData: FormData): 
     location_text: location || null,
     rating,
     is_public: formData.get("is_public") === "on",
-    ...(image.url ? { image_url: image.url } : {}),
-    ...(formData.get("remove_image") === "on" && !image.url ? { image_url: null } : {}),
+    image_urls: photos,
   };
 
   let recId = id;

@@ -38,7 +38,8 @@ export type Recommendation = {
   title: string;
   description: string | null;
   link_url: string | null;
-  image_url: string | null;
+  /** Up to MAX_PHOTOS photo URLs, in order; the first is the cover. */
+  image_urls: string[];
   location_text: string | null;
   rating: number | null;
   /** Listed on Explore, and anyone with the link can see it, even without an account. */
@@ -52,9 +53,12 @@ export type Recommendation = {
 
 /** Select string used everywhere recommendations are listed (author + like count embedded). */
 export const REC_SELECT =
-  "id, user_id, category, title, description, link_url, image_url, location_text, rating, is_public, created_at, author:profiles!recommendations_user_id_fkey(id, display_name, avatar_url), likes:recommendation_likes(count)";
+  "id, user_id, category, title, description, link_url, image_urls, location_text, rating, is_public, created_at, author:profiles!recommendations_user_id_fkey(id, display_name, avatar_url), likes:recommendation_likes(count)";
 
 export const PAGE_SIZE = 20;
+
+/** Most photos a recommendation can have (the database checks it too). */
+export const MAX_PHOTOS = 5;
 
 export type AppNotification = {
   id: string;

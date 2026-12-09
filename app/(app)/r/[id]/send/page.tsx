@@ -74,8 +74,8 @@ export default async function SendRecPage({ params }: { params: Promise<{ id: st
               </p>
             )}
           </div>
-          {own?.image_url && (
-            <img src={own.image_url} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-soft object-cover" />
+          {own?.image_urls[0] && (
+            <img src={own.image_urls[0]} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-soft object-cover" />
           )}
         </div>
 

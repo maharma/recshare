@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Globe, Lock, Star } from "lucide-react";
 import clsx from "clsx";
-import { saveRecommendation } from "@/lib/actions";
+import { saveRecommendation, type FormState } from "@/lib/actions";
+import { uploadPhoto } from "@/lib/photos";
 import { CATEGORIES, type Author, type Category, type Recommendation } from "@/lib/types";
 import { FormMessage } from "./FormMessage";
-import { ImagePicker } from "./ImagePicker";
+import { PhotoPicker, type PickedPhoto } from "./PhotoPicker";
 import { RecipientPicker } from "./RecipientPicker";
 import { SubmitButton } from "./SubmitButton";
 
@@ -23,18 +24,39 @@ const TITLE_HINTS: Record<Category, string> = {
 };
 
 export function RecForm({
+  userId,
   rec,
   friends,
   recentIds = [],
   initialRecipients = [],
 }: {
+  /** The signed-in author: photos upload into their folder. */
+  userId: string;
   rec?: Recommendation;
   friends: Author[];
   /** Friends this person sent recommendations to most recently, newest first. */
   recentIds?: string[];
   initialRecipients?: string[];
 }) {
-  const [state, action] = useActionState(saveRecommendation, undefined);
+  const [photos, setPhotos] = useState<PickedPhoto[]>(() => (rec?.image_urls ?? []).map((url) => ({ key: url, url })));
+  // Photos already uploaded by an earlier try, so saving again after an error doesn't upload them twice.
+  const uploaded = useRef(new Map<string, string>());
+  const [state, action] = useActionState(async (prev: FormState, formData: FormData) => {
+    try {
+      const urls = await Promise.all(
+        photos.map(async (p) => {
+          if (!p.file) return p.url;
+          const url = uploaded.current.get(p.key) ?? (await uploadPhoto(userId, p.file));
+          uploaded.current.set(p.key, url);
+          return url;
+        }),
+      );
+      urls.forEach((url) => formData.append("image_urls", url));
+    } catch {
+      return { error: "Couldn't upload your photos. Check your connection and try again." };
+    }
+    return saveRecommendation(prev, formData);
+  }, undefined);
   const [recipients, setRecipients] = useState<Set<string>>(() => new Set(initialRecipients));
   const allSelected = friends.length > 0 && friends.every((f) => recipients.has(f.id));
   const [category, setCategory] = useState<Category>(rec?.category ?? "movie");
@@ -168,9 +190,9 @@ export function RecForm({
 
       <div>
         <span className="label">
-          Photo <span className="font-normal text-muted">(optional)</span>
+          Photos <span className="font-normal text-muted">(optional)</span>
         </span>
-        <ImagePicker name="image" initialUrl={rec?.image_url} removable={!!rec} />
+        <PhotoPicker photos={photos} setPhotos={setPhotos} />
       </div>
 
       <fieldset>

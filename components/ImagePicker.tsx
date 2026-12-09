@@ -4,26 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import clsx from "clsx";
 
-/**
- * File input with a preview. When `removable` and an existing image is cleared,
- * submits `remove_image=on` so the server can drop it.
- */
+/** File input with a preview, for a single photo (the profile photo). A newly picked photo can be cleared. */
 export function ImagePicker({
   name,
   initialUrl,
-  removable = false,
   round = false,
   label = "Add a photo",
 }: {
   name: string;
   initialUrl?: string | null;
-  removable?: boolean;
   round?: boolean;
   label?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(initialUrl ?? null);
-  const [removed, setRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,13 +36,11 @@ export function ImagePicker({
       return;
     }
     setPreview(URL.createObjectURL(file));
-    setRemoved(false);
   }
 
   function clear() {
     if (inputRef.current) inputRef.current.value = "";
-    setPreview(null);
-    setRemoved(true);
+    setPreview(initialUrl ?? null);
   }
 
   return (
@@ -69,7 +61,7 @@ export function ImagePicker({
           <button type="button" onClick={() => inputRef.current?.click()} className="font-medium text-accent">
             {preview ? "Change photo" : label}
           </button>
-          {preview && (removable || preview.startsWith("blob:")) && (
+          {preview?.startsWith("blob:") && (
             <button type="button" onClick={clear} className="ml-3 inline-flex items-center gap-1 text-muted hover:text-ink">
               <X size={14} /> Remove
             </button>
@@ -86,7 +78,6 @@ export function ImagePicker({
         tabIndex={-1}
         onChange={onChange}
       />
-      {removable && removed && initialUrl && <input type="hidden" name="remove_image" value="on" />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );

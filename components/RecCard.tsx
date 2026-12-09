@@ -63,8 +63,16 @@ export function RecCard({
             ) : null}
             {rec.description && <p className="mt-1.5 line-clamp-3 text-sm text-muted">{rec.description}</p>}
           </div>
-          {rec.image_url && (
-            <img src={rec.image_url} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-soft object-cover" />
+          {rec.image_urls.length > 0 && (
+            <div className="relative h-20 w-20 shrink-0">
+              <img src={rec.image_urls[0]} alt="" className="h-full w-full rounded-xl bg-soft object-cover" />
+              {rec.image_urls.length > 1 && (
+                <span className="absolute right-1 bottom-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                  <span aria-hidden>+{rec.image_urls.length - 1}</span>
+                  <span className="sr-only">{rec.image_urls.length} photos</span>
+                </span>
+              )}
+            </div>
           )}
         </div>
       </Link>
