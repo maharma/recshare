@@ -25,6 +25,10 @@ const COUNTRY_CODES = [
 
 type Method = "email" | "phone";
 
+// Mobile sign-in is off: Twilio can't text Australian numbers until the business is registered for Australia's SMS
+// sender rules (Twilio error 60250), and Supabase's Phone provider is off. Turn both on to bring the Mobile tab back.
+const PHONE_SIGN_IN = false;
+
 function GoogleLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
@@ -179,26 +183,28 @@ export default function LoginPage() {
                 <span className="h-px flex-1 bg-line" />
               </div>
 
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1" role="tablist">
-                {(["email", "phone"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    aria-selected={method === m}
-                    onClick={() => {
-                      setMethod(m);
-                      setError(null);
-                    }}
-                    className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition ${
-                      method === m ? "bg-card text-ink shadow-sm" : "text-muted"
-                    }`}
-                  >
-                    {m === "email" ? <Mail size={16} /> : <Smartphone size={16} />}
-                    {m === "email" ? "Email" : "Mobile"}
-                  </button>
-                ))}
-              </div>
+              {PHONE_SIGN_IN && (
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1" role="tablist">
+                  {(["email", "phone"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="tab"
+                      aria-selected={method === m}
+                      onClick={() => {
+                        setMethod(m);
+                        setError(null);
+                      }}
+                      className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition ${
+                        method === m ? "bg-card text-ink shadow-sm" : "text-muted"
+                      }`}
+                    >
+                      {m === "email" ? <Mail size={16} /> : <Smartphone size={16} />}
+                      {m === "email" ? "Email" : "Mobile"}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {method === "email" ? (
                 <div>
