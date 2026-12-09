@@ -72,7 +72,7 @@ function Key({ children }: { children: React.ReactNode }) {
 const inlineIcon = "inline-block align-[-0.2em] text-accent";
 
 /**
- * Asks phone visitors to add Tipster to their home screen as soon as it opens in a browser.
+ * Asks signed-in phone users to add Tipster to their home screen when it opens in a browser (app/(app)/layout.tsx).
  * Android gets an Install button once the browser offers one; everyone else gets the steps, since
  * browsers don't let a page install itself.
  */

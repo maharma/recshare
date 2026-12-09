@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOptionalSession } from "@/lib/session";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { BottomNav, NotificationBell, TopNav } from "@/components/NavLinks";
 import { NotificationListener } from "@/components/NotificationListener";
 import { SignInLink } from "@/components/SignInLink";
@@ -66,6 +67,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <NotificationListener userId={user.id} unread={unread} />
       <main className="mx-auto max-w-2xl px-4 pt-5 pb-28 sm:pb-12">{children}</main>
       <BottomNav me={profile} pending={pending} />
+      {/* Only once signed in and set up: not on the home page, sign-in or a shared recommendation's page. */}
+      <InstallPrompt />
     </>
   );
 }

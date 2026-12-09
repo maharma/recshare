@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
-import { InstallPrompt } from "@/components/InstallPrompt";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { CAPTURE_INSTALL_EVENT } from "@/lib/device";
 import { SITE_URL } from "@/lib/site";
@@ -47,7 +46,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${geistSans.variable} antialiased`}>
         {children}
         <ServiceWorker />
-        <InstallPrompt />
       </body>
     </html>
   );
