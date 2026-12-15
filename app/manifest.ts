@@ -12,6 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
+    // A link the OS hands to the installed app (Android, desktop Chrome/Edge) opens in the app window that's already
+    // open, instead of a second one. iPhone never hands links to home-screen apps.
+    launch_handler: { client_mode: ["navigate-existing", "auto"] },
     background_color: "#faf8f5",
     theme_color: "#faf8f5",
     categories: ["social", "lifestyle", "entertainment"],

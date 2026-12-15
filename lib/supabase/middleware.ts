@@ -28,9 +28,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims checks the sign-in token locally (refreshing it when it has expired) instead of asking the auth server
+  // on every request, which held up the first byte of every page. Pages still call getUser() for the full user.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const path = request.nextUrl.pathname;
   // The home page lives at "/" only (it's for people who aren't signed in; signed-in people get their feed there).

@@ -31,7 +31,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(navigate(request));
+    event.respondWith(navigate(event));
     return;
   }
 
@@ -51,34 +51,54 @@ self.addEventListener("fetch", (event) => {
 
 // --- Launch splash ---
 // Opening the app runs the sign-in check and server render before the first byte, which can show a blank screen
-// for a few seconds. When no Tipster window is open (a launch, not a reload), answer at once with a splash page and
-// start loading the real page in the background. The splash then replaces itself with the same URL, and that
-// navigation gets the page already loading. The browser keeps the splash on screen until the real page can paint.
-const pending = new Map(); // url -> { response: Promise<Response>, at: ms }
+// for a few seconds. When no Tipster window is on screen (a launch, not a reload or a link inside the app), answer at
+// once with a splash page and start loading the real page in the background. The splash then replaces itself with
+// the same URL, and that navigation gets the page already loading. The browser keeps the splash on screen until the
+// real page can paint.
+const pending = new Map(); // url -> { response: Promise<Response>, at: ms, done: () => void }
 const PENDING_TTL = 30_000;
 const NO_SPLASH = ["/auth", "/api", "/email"];
 
-async function navigate(request) {
+async function navigate(event) {
+  const { request } = event;
   const offline = () => caches.match(OFFLINE_URL);
   const now = Date.now();
-  for (const [url, p] of pending) if (now - p.at > PENDING_TTL) pending.delete(url);
+  for (const [url, p] of pending) {
+    if (now - p.at > PENDING_TTL) {
+      pending.delete(url);
+      p.done();
+    }
+  }
 
   // The splash's own replace() navigation: hand over the page that's already loading.
   const started = pending.get(request.url);
   if (started) {
     pending.delete(request.url);
-    return started.response.catch(offline);
+    started.done();
+    return started.response.catch(() => fetch(request)).catch(offline);
   }
 
   const path = new URL(request.url).pathname;
+  // Only windows on screen count: a Tipster tab left in the background (or an app window the OS kept in memory) must
+  // not stop a launch from getting the splash.
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  if (windows.length > 0 || NO_SPLASH.some((p) => path === p || path.startsWith(p + "/"))) {
+  const onScreen = windows.some((w) => w.visibilityState === "visible");
+  if (onScreen || NO_SPLASH.some((p) => path === p || path.startsWith(p + "/"))) {
     return fetch(request).catch(offline);
   }
 
   const response = fetch(request);
   response.catch(() => {}); // handled when the splash's navigation picks it up
-  pending.set(request.url, { response, at: now });
+  // Keep the worker alive until the splash's navigation picks the page up: a stopped worker loses it, and the splash
+  // would then wait on a second request from scratch.
+  let done = () => {};
+  event.waitUntil(
+    new Promise((resolve) => {
+      done = resolve;
+      setTimeout(resolve, PENDING_TTL);
+    }),
+  );
+  pending.set(request.url, { response, at: now, done });
   return new Response(SPLASH_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
