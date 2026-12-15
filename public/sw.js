@@ -31,7 +31,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
+    event.respondWith(navigate(request));
     return;
   }
 
@@ -48,6 +48,70 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// --- Launch splash ---
+// Opening the app runs the sign-in check and server render before the first byte, which can show a blank screen
+// for a few seconds. When no Tipster window is open (a launch, not a reload), answer at once with a splash page and
+// start loading the real page in the background. The splash then replaces itself with the same URL, and that
+// navigation gets the page already loading. The browser keeps the splash on screen until the real page can paint.
+const pending = new Map(); // url -> { response: Promise<Response>, at: ms }
+const PENDING_TTL = 30_000;
+const NO_SPLASH = ["/auth", "/api", "/email"];
+
+async function navigate(request) {
+  const offline = () => caches.match(OFFLINE_URL);
+  const now = Date.now();
+  for (const [url, p] of pending) if (now - p.at > PENDING_TTL) pending.delete(url);
+
+  // The splash's own replace() navigation: hand over the page that's already loading.
+  const started = pending.get(request.url);
+  if (started) {
+    pending.delete(request.url);
+    return started.response.catch(offline);
+  }
+
+  const path = new URL(request.url).pathname;
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (windows.length > 0 || NO_SPLASH.some((p) => path === p || path.startsWith(p + "/"))) {
+    return fetch(request).catch(offline);
+  }
+
+  const response = fetch(request);
+  response.catch(() => {}); // handled when the splash's navigation picks it up
+  pending.set(request.url, { response, at: now });
+  return new Response(SPLASH_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+// Keep in step with app/loading.tsx and the colours in app/globals.css.
+const SPLASH_HTML = `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131110">
+<title>Tipster</title>
+<style>
+  :root { --bg: #faf8f5; --ink: #1c1917; --accent: #e8590c; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #131110; --ink: #f5f5f4; --accent: #fb8a3c; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .logo { width: 64px; height: 64px; border-radius: 16px; background: var(--accent); display: flex;
+    align-items: center; justify-content: center; font-size: 30px;
+    box-shadow: 0 10px 15px -3px color-mix(in srgb, var(--accent) 30%, transparent);
+    animation: pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
+  .name { font-size: 20px; font-weight: 700; letter-spacing: -0.025em; }
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: bounce 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: 150ms; } .dots span:nth-child(3) { animation-delay: 300ms; }
+  @keyframes pulse { 50% { opacity: .5; } }
+  @keyframes bounce { 0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(.8,0,1,1); }
+    50% { transform: none; animation-timing-function: cubic-bezier(0,0,.2,1); } }
+</style>
+</head><body role="status" aria-label="Loading Tipster">
+<div class="logo">⭐</div><div class="name">Tipster</div><div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+<script>location.replace(location.href);</script>
+</body></html>`;
 
 // Payload from lib/push.ts: { title, body, url, tag, badge? }
 self.addEventListener("push", (event) => {
