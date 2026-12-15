@@ -5,6 +5,7 @@ import {
   Bell,
   Bookmark,
   ChevronDown,
+  Compass,
   Heart,
   Inbox,
   Link2,
@@ -18,6 +19,7 @@ import { iconSrc } from "@/lib/appIcon";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { CATEGORIES } from "@/lib/types";
 import { SITE_URL } from "@/lib/site";
+import { loginHref } from "@/lib/returnTo";
 import { Stars } from "@/components/Stars";
 
 // The home page for signed-out visitors: the middleware shows it at "/" (signed-in people get their feed there).
@@ -212,9 +214,13 @@ export default function LandingPage() {
                 Tipster keeps every movie, show, book and place your people recommend in one feed, so the good tips
                 stop getting lost in group chats.
               </p>
-              <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+              <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
                 <Link href="/login" className="btn-primary px-6 py-3 text-base">
                   Get started. It&apos;s free <ArrowRight size={18} aria-hidden />
+                </Link>
+                {/* Explore needs an account: sign in first, then land there. */}
+                <Link href={loginHref("/explore")} className="btn-ghost px-6 py-3 text-base">
+                  <Compass size={18} aria-hidden /> Explore
                 </Link>
                 <a href="#how-it-works" className="btn-ghost px-6 py-3 text-base">
                   How it works

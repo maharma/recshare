@@ -169,6 +169,11 @@ export default function LoginPage() {
             Sign in to like, save or pass on that recommendation. We&apos;ll take you right back to it.
           </p>
         )}
+        {returnTo?.startsWith("/explore") && (
+          <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-center text-sm">
+            Sign in to explore recommendations from everyone on Tipster. We&apos;ll take you there right after.
+          </p>
+        )}
 
         <div className="card p-6 shadow-sm">
           {step === "enter" ? (
